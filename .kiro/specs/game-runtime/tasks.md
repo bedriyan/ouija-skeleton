@@ -94,3 +94,22 @@ look) are marked "rev 2". Each task names the requirements it covers.
 - [x] 12. Final check
   - [x] 12.1 Typecheck, all tests, production build, browser checks; commit on `runtime`
     - _Requirements: 12.6_
+
+- [x] 13. Calm village look (rev 3)
+  - [x] 13.1 Rewrite `ux-voice.md` and `product.md` for the calm, clean, premium direction; ghost lines updated
+    - _Requirements: 8.9_
+  - [x] 13.2 `scene.ts`: lighting variants, board floor, planchette placement on the floor, isometric fallback, rigid diorama parallax, `lightingFor`; tests against the village cut format
+    - _Requirements: 15.1 to 15.6_
+  - [x] 13.3 Preview snapshot of the village cut in `player/public/scene/`; Vite prefers `skeleton/assets/village-layers/`
+    - _Requirements: 15.2_
+  - [x] 13.4 `view.ts` and `styles.css`: dark page, centred diorama, rounded bottom sheet with answer cards, landmark pills, readout card, sans-serif, one amber accent
+    - _Requirements: 8.1 to 8.8, 16.5_
+  - [x] 13.5 Focus by light: `focusOf` in `layout.ts`, `setFocus` in the session and view, dwell line on the held card; property tests
+    - _Requirements: 17.1 to 17.5_
+  - [x] 13.6 Waiting orb from `thinking-orbs/engine` (`player/orb.ts`), tinted amber; border-beam not used (React only)
+    - _Requirements: 18.1 to 18.4_
+  - [x] 13.7 Mouse play: pointer mapped to the scene, sheet and buttons ignored, auto-return to the middle after each answer
+    - _Requirements: 9.2, 9.4_
+  - [x] 13.8 README credits, `THIRD_PARTY_NOTICES.md`, `RECIPE.md` image slots; browser checks at three sizes
+    - _Requirements: 18.4, 12.6_
+

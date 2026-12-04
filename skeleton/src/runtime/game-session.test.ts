@@ -51,6 +51,18 @@ class FakeView implements GameView {
   }
   setParallax(): void {}
   setDwell(): void {}
+  focus: Array<[string | null, number]> = [];
+  waiting: Array<string | null> = [];
+  acts: string[] = [];
+  setFocus(id: string | null, level: number): void {
+    this.focus.push([id, level]);
+  }
+  setWaiting(w: string | null): void {
+    if (this.waiting.at(-1) !== w) this.waiting.push(w);
+  }
+  setAct(a: string): void {
+    if (this.acts.at(-1) !== a) this.acts.push(a);
+  }
   say(text: string): void {
     this.said.push(text);
   }
@@ -132,6 +144,17 @@ describe("GameSession with mouse or keys", () => {
 
     expect(view.pauses).toEqual([]);
     expect(session.currentPhase).toBe("finished");
+    // The warm-up, then a short wait in the middle before each question, then none at the end.
+    expect(view.waiting).toEqual(["warmup", "next", null, "next", null, "next", null]);
+    expect(view.acts).toEqual(["warmup", "questions", "finished"]);
+    // Nearing an answer lit it up, and focus always names a real option.
+    const optionIds = new Set(recipe.questions.flatMap((q) => q.options.map((o) => o.id)));
+    expect(view.focus.some(([id, level]) => id !== null && level === 1)).toBe(true);
+    for (const [id, level] of view.focus) {
+      expect(level).toBeGreaterThanOrEqual(0);
+      expect(level).toBeLessThanOrEqual(1);
+      if (id !== null) expect(optionIds.has(id)).toBe(true);
+    }
     const saved = await store.list("demo");
     expect(saved).toHaveLength(1);
     const rec = saved[0]!;
@@ -220,6 +243,7 @@ describe("GameSession with a scripted camera", () => {
     await ctx.run(33);
     expect(ctx.view.pauses.at(-1)?.reason).toBe("jerk");
     expect(ctx.session.isPaused()).toBe(true);
+    expect(ctx.view.focus.at(-1)).toEqual([null, 0]);
     // Holding on the answer while paused selects nothing.
     await ctx.run(4000);
     expect(ctx.session.currentPhase).toBe("asking");

@@ -7,6 +7,8 @@ import {
   MIN_TARGET_DEG,
   MIN_USABLE_EDGE_DEG,
   anchorsFor,
+  focusLevel,
+  focusOf,
   rangeFitsRecipe,
   TARGET_FRACTION,
   anglesToBoard,
@@ -157,6 +159,24 @@ describe("layout", () => {
         const sides = usedSides(recipe).map((s) => `${s.axis}:${s.direction}`);
         expect(new Set(sides).size).toBe(sides.length);
       }),
+    );
+  });
+
+  it("property: focus is never lit at the middle, is full on a target, and grows toward it", () => {
+    fc.assert(
+      fc.property(recipeArb, rangeArb, fc.double({ min: 0, max: 1, noNaN: true }), (recipe, range, f) => {
+        for (const q of recipe.questions) {
+          const t = targetsForQuestion(q, recipe, range, 0.2);
+          expect(focusOf({ yaw: 0, pitch: 0, roll: 0 }, t.placed)).toBeNull();
+          for (const p of t.placed) {
+            expect(focusOf(p.angles, t.placed)).toEqual({ id: p.id, level: 1 });
+            const part = { yaw: p.angles.yaw * f, pitch: p.angles.pitch * f, roll: p.angles.roll * f };
+            const more = { yaw: p.angles.yaw * Math.min(1, f + 0.1), pitch: p.angles.pitch * Math.min(1, f + 0.1), roll: p.angles.roll * Math.min(1, f + 0.1) };
+            expect(focusLevel(more, p)).toBeGreaterThanOrEqual(focusLevel(part, p) - 1e-12);
+          }
+        }
+      }),
+      { numRuns: 200 },
     );
   });
 });

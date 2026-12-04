@@ -12,17 +12,30 @@ Two users, and neither of them is us:
   ("gentle left and right turns, hold 3 seconds, 10 reps, no extension") plus
   the patient's interests ("loves horror movies and cats"). They get a
   complete, playable game generated from that input.
-- **The patient** (adult or child) plays a cute-spooky Ouija trivia game in
-  the browser and answers every question by making the prescribed head
-  movements, within their calibrated safe range.
+- **The patient** (adult or child) plays a calm, Halloween-themed Ouija
+  trivia game in the browser and answers every question by making the
+  prescribed head movements, within their calibrated safe range.
 
 ## The problem
 
 People quit their home neck-exercise programs because the exercises are
 boring. Reps of plain rotations have nothing to look at and no reason to
 continue. The Ouija skeleton turns the same movements into a game with a
-planchette, questions, and ghosts that cheer the player on, so the
-prescription gets done without feeling like a prescription.
+planchette, questions, and a dry-witted ghost that responds straight away,
+plus a live readout of the angles reached, so the prescription gets done
+without feeling like a prescription. We don't claim it improves adherence or
+outcomes; only that it is a more engaging way to do the prescribed movements.
+
+## The look and feel
+
+- Calm, clean and premium: a modern web app over one isometric miniature
+  diorama (a haunted village square at dusk, the spirit board as its floor),
+  with a rounded bottom sheet for the question and answers, a crisp
+  sans-serif, one warm candle-amber accent colour and lots of empty space.
+- Halloween comes from the palette and the props (dusk blue, warm lit
+  windows, pumpkins, lanterns, mist), not from scares. Not childish, not
+  gloomy, never gory, never startling. Details live in ux-voice.md and the
+  make-art skill.
 
 ## Never a medical device
 

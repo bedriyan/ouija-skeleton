@@ -54,9 +54,10 @@ Escape pauses.
 - Head-pose estimation runs in the browser (MediaPipe, served from the app).
   Camera frames never leave the device.
 
-The layered séance scene from the scene branch is picked up automatically from
-`skeleton/assets/seance-scene-layers/scene.json` once it exists. Until then the
-player uses the current images.
+The scene is the isometric village diorama from the scene branch, cut into
+layers by `skeleton/scripts/cut_scene.py`. The player reads
+`skeleton/assets/village-layers/scene.json` once the scene branch has cut it.
+Until then it uses a preview snapshot in `skeleton/player/public/scene/`.
 
 ## Deploying (Vercel)
 
@@ -70,5 +71,14 @@ needed to play. The forge's Gemini gateway is a separate Vercel project rooted a
 The games are entertainment that can complement a physiotherapist's program.
 They are not a medical device, and they do not diagnose, treat or assess any
 condition. The physiotherapist's prescription and judgment always come first.
+
+## Credits
+
+- The waiting orb uses [thinking-orbs](https://github.com/Jakubantalik/Libraries.dev)
+  from Libraries.dev by Jakub Antalik (MIT), through its framework-free canvas
+  engine.
+- Head-pose estimation uses Google MediaPipe (Apache-2.0).
+
+Details and licence texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 MIT licensed.

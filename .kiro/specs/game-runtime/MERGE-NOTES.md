@@ -38,11 +38,14 @@ now on `main` (commit `7853ef5`). Steps for the merge, in order:
    `targetsForQuestion` in `skeleton/src/runtime/layout.ts`. This branch does
    not change them.
 
-5. **Scene set.** When the scene branch lands
-   `skeleton/assets/seance-scene-layers/scene.json` (written by
-   `skeleton/scripts/cut_scene.py`) and its PNGs, the player uses it with no
-   code change. Dev serves that folder at `/scene/`, and the build copies it.
-   Until then the player falls back to the current images.
+5. **Scene set.** The player uses the village layers. When the scene branch lands
+   `skeleton/assets/village-layers/scene.json` (written by
+   `skeleton/scripts/cut_scene.py` with `--master-name dusk --variant night=...`) and
+   its PNGs, the player uses them with no code change: dev serves that folder at
+   `/scene/`, and the build copies it over the snapshot. After that, delete the
+   preview snapshot `skeleton/player/public/scene/` (a WebP copy of a cut I made
+   with the same script, without the lantern piece, whose mask did not exist yet).
+   The older séance set in `skeleton/assets/seance-scene-layers/` is no longer used.
 
 6. **Open points from the forge** (`RECIPE-ALIGNMENT.md`):
    - Prescriptions under 12 degrees are left out and noted in

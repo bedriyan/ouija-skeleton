@@ -7,8 +7,11 @@
  * The virtual head moves toward its target at a limited speed, so a fast
  * mouse flick can never look like a jerky head movement.
  *
- * Controls: move the mouse, or use the arrow keys (turn / nod) and Q / E
- * (tilt). Clicking an answer calls `aimAt` to glide there.
+ * Controls: move the mouse over the scene, or use the arrow keys (turn / nod)
+ * and Q / E (tilt). Clicking an answer calls `aimAt` to glide there. The
+ * pointer maps to the `region` (the scene), and moves over UI the player is
+ * reaching for (the answer sheet, the buttons) are ignored, so going to click
+ * an answer never steers the head toward another one.
  */
 
 import type { HeadAngles } from "../angles.js";
@@ -44,6 +47,13 @@ export function pointerToAngles(nx: number, ny: number, full: HeadAngles = INPUT
   };
 }
 
+export interface InputPoseOptions {
+  /** Rectangle the pointer maps onto (centre = neutral); the window when absent. */
+  readonly region?: () => { left: number; top: number; width: number; height: number } | null;
+  /** Pointer moves to ignore, e.g. over the answer sheet and buttons. */
+  readonly ignore?: (e: MouseEvent) => boolean;
+}
+
 export class InputPoseSource implements PoseSource {
   private current: HeadAngles = { yaw: 0, pitch: 0, roll: 0 };
   private target: HeadAngles = { yaw: 0, pitch: 0, roll: 0 };
@@ -55,17 +65,19 @@ export class InputPoseSource implements PoseSource {
   private cleanup: Array<() => void> = [];
   private locked = false;
 
-  constructor(private readonly clock: MonotonicClock = systemClock) {}
+  constructor(
+    private readonly clock: MonotonicClock = systemClock,
+    private readonly opts: InputPoseOptions = {},
+  ) {}
 
   async start(): Promise<void> {
     if (this.timer !== null) return;
     this.lastT = this.clock.now();
     const onMove = (e: MouseEvent): void => {
-      if (this.locked) return;
+      if (this.locked || this.opts.ignore?.(e)) return;
       this.keys.clear();
-      this.target = {
-        ...pointerToAngles(e.clientX / Math.max(1, window.innerWidth), e.clientY / Math.max(1, window.innerHeight)),
-      };
+      const r = this.opts.region?.() ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      this.target = pointerToAngles((e.clientX - r.left) / Math.max(1, r.width), (e.clientY - r.top) / Math.max(1, r.height));
     };
     const onDown = (e: KeyboardEvent): void => {
       if (this.locked) return;

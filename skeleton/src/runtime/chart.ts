@@ -52,26 +52,26 @@ export function renderSeriesSvg(points: readonly ChartPoint[], kind: "bars" | "l
 
   const parts: string[] = [];
   parts.push(`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${title}. ${CHART_LABEL}`)}" xmlns="http://www.w3.org/2000/svg">`);
-  parts.push(`<line x1="${pad.l}" y1="${y(0)}" x2="${W - pad.r}" y2="${y(0)}" stroke="#e9d6a8" stroke-opacity="0.5"/>`);
-  parts.push(`<line x1="${pad.l}" y1="${y(niceTop)}" x2="${W - pad.r}" y2="${y(niceTop)}" stroke="#e9d6a8" stroke-opacity="0.18"/>`);
-  parts.push(`<text x="${pad.l - 6}" y="${y(niceTop) + 5}" text-anchor="end" font-size="14" fill="#fff3d4">${niceTop}</text>`);
-  parts.push(`<text x="${pad.l - 6}" y="${y(0) + 5}" text-anchor="end" font-size="14" fill="#fff3d4">0</text>`);
+  parts.push(`<line x1="${pad.l}" y1="${y(0)}" x2="${W - pad.r}" y2="${y(0)}" stroke="#b9bcc8" stroke-opacity="0.5"/>`);
+  parts.push(`<line x1="${pad.l}" y1="${y(niceTop)}" x2="${W - pad.r}" y2="${y(niceTop)}" stroke="#b9bcc8" stroke-opacity="0.18"/>`);
+  parts.push(`<text x="${pad.l - 6}" y="${y(niceTop) + 5}" text-anchor="end" font-size="14" fill="#f4f2ee">${niceTop}</text>`);
+  parts.push(`<text x="${pad.l - 6}" y="${y(0) + 5}" text-anchor="end" font-size="14" fill="#f4f2ee">0</text>`);
   if (points.length === 0) {
-    parts.push(`<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="18" fill="#e9d6a8">No sessions yet</text>`);
+    parts.push(`<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="18" fill="#b9bcc8">No sessions yet</text>`);
   } else if (kind === "bars") {
     const bw = Math.min(40, step * 0.6);
     points.forEach((p, i) => {
-      parts.push(`<rect x="${x(i) - bw / 2}" y="${y(p.value)}" width="${bw}" height="${y(0) - y(p.value)}" rx="4" fill="#f3c969"/>`);
+      parts.push(`<rect x="${x(i) - bw / 2}" y="${y(p.value)}" width="${bw}" height="${y(0) - y(p.value)}" rx="4" fill="#ffb866"/>`);
     });
   } else {
     const pts = points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ");
-    parts.push(`<polyline points="${pts}" fill="none" stroke="#f3c969" stroke-width="3" stroke-linejoin="round"/>`);
-    points.forEach((p, i) => parts.push(`<circle cx="${x(i)}" cy="${y(p.value)}" r="5" fill="#fff3d4"/>`));
+    parts.push(`<polyline points="${pts}" fill="none" stroke="#ffb866" stroke-width="3" stroke-linejoin="round"/>`);
+    points.forEach((p, i) => parts.push(`<circle cx="${x(i)}" cy="${y(p.value)}" r="5" fill="#f4f2ee"/>`));
   }
   points.forEach((p, i) => {
-    parts.push(`<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="13" fill="#e9d6a8">${esc(p.label)}</text>`);
+    parts.push(`<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="13" fill="#b9bcc8">${esc(p.label)}</text>`);
   });
-  if (unit) parts.push(`<text x="${W - pad.r}" y="12" text-anchor="end" font-size="13" fill="#e9d6a8">${esc(unit)}</text>`);
+  if (unit) parts.push(`<text x="${W - pad.r}" y="12" text-anchor="end" font-size="13" fill="#b9bcc8">${esc(unit)}</text>`);
   parts.push("</svg>");
   return parts.join("");
 }

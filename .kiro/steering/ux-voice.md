@@ -10,44 +10,56 @@ renders what the player sees and hears, including generated ghost lines.
 
 ## Who it is for
 
-Adults doing their neck exercises at home. Treat them as adults: no baby
-talk, no cartoon cheerfulness, no exclamation-mark confetti. The game should
-feel like a quiet, beautifully lit séance, not a children's party.
+Adults (and sometimes children) doing their neck exercises at home. Treat
+them as adults: no baby talk, no cartoon cheerfulness, no exclamation-mark
+confetti.
 
-## Eerie, never horrifying
+## Calm, clean and premium
 
-- **The look is a candle-lit séance room**: a weathered spirit board on a dark
-  table, guttering candles, drifting smoke, cold moonlight from one side, and
-  a faint apparition that drifts at the edge of the light. Realistic textures,
-  deep shadows, warm amber against pale blue.
-- **Horror-film atmosphere, never horror-film content.** No gore, no blood, no
-  skulls, no faces in the dark, no death or harm imagery, nothing grotesque.
-- **No jump scares, ever.** No sudden sounds, no flashing, no fast motion, no
-  sudden appearances. Everything fades, drifts, or glows slowly. A startle
-  makes people jerk their head, and jerky head movement is a safety issue
-  (see safety.md).
-- Respect reduced-motion settings: drifting smoke, parallax, and flicker stop
-  when the player asks for less motion.
+- **A modern web app, calm and premium.** A quiet dark page with one small
+  isometric miniature diorama in the middle: a haunted village square at
+  dusk, with the spirit board as its floor. Lots of empty space around it.
+- **The UI is simple and rounded.** The question and its answers live in a
+  rounded bottom sheet; other panels are rounded cards. A crisp sans-serif
+  typeface, big type, and one warm candle-amber accent colour. Everything
+  else is neutral: dusk navy, slate and soft white.
+- **Focus by light.** When the planchette nears an answer, that answer and
+  its landmark light up in amber and everything else dims a little. Nothing
+  else competes for attention.
+- **Halloween comes from the palette and the props** (dusk blue, warm lit
+  windows, lanterns, pumpkins, low mist), not from scares. Not childish, not
+  gloomy, never gory.
+- **Never actually scary.** No jump scares, no sudden sounds, no flashing, no
+  fast motion, no sudden appearances, no disturbing or harm imagery. A
+  startle makes people jerk their head, and jerky head movement is a safety
+  issue (see safety.md).
+- **Motion is slow and small.** Fades, soft glows, a gentle parallax that
+  follows the head. Everything that moves for decoration stops when the
+  player asks for reduced motion.
+- **Waiting is calm.** Moments of waiting (the camera starting, the warm-up
+  learning the range, the pause before the next question) show a small amber
+  thinking orb and a short line saying what is happening.
 
-## The apparition's voice
+## The ghost's voice
 
-- **Mysterious and dry-witted.** A patient old spirit with a sense of humour:
-  understated, a little wry, never sarcastic about the player, never mocking.
-- **Kind.** The apparition is on the player's side. It never blames, never
-  scolds, never frames a pause or a wrong answer as failure.
-- Short sentences, plain words. One idea per line. Readable aloud by speech
-  synthesis without sounding odd (no "ooooh", no ellipses chains, no emoji).
-- Good: "The spirits answer faster when you move slowly. Ease back toward the
-  middle, and we'll continue."
+- **Mysterious and dry-witted.** Short, understated lines with a wink. Never
+  babyish, never gushing, never menacing, and its humour is never at the
+  player's expense.
+- **Kind.** The ghost is on the player's side. It never blames, never scolds,
+  and never frames a pause or a wrong answer as failure.
+- Plain words, one idea per line, readable aloud by speech synthesis (no
+  "ooooh", no ellipsis chains, no emoji).
+- Good: "The spirits are patient. Turn gently to the left when you're ready."
 - Good: "Not that one. The board forgives you. Return to the middle for the
   next question."
-- Bad: "Ooooh, spooky! Great job, friend!!" (childish), "Wrong." (dead end),
-  "You moved too fast." (blames the player).
+- Bad: "Yaaay, spooky wooky! Great job!!!" (childish), "Something is
+  watching you" (menacing, no next step), "You moved too fast." (blames the
+  player).
 
 ## Every line says what to do next
 
 - **Every line, especially an error, tells the player what to do next.** No
-  dead ends, no bare "error", no ominous silence that leaves the player stuck.
+  dead ends, no bare "error", no silence that leaves the player stuck.
 - Good: "The board has lost sight of you. Sit facing the screen, with your
   face in the light, and we'll carry on."
 - Bad: "Camera error." or "The spirits are silent." with no follow-up.
@@ -57,8 +69,10 @@ feel like a quiet, beautifully lit séance, not a children's party.
 ## Text and numbers
 
 - All words and numbers are drawn by the UI, never baked into images.
-- Big, high-contrast text, readable from a metre away. Atmosphere never wins
-  over legibility: text sits on a dark backing, not straight on busy art.
+- Big, high-contrast text, readable from a metre away. Text sits on the dark
+  sheet or a card, never straight on the artwork.
 - Angles are shown in whole degrees with the direction in words ("18° right",
   "9° up"). Progress numbers are labelled as a progress indicator, never as a
   clinical measurement.
+- The note "Not a substitute for your physiotherapist." is visible on every
+  screen.

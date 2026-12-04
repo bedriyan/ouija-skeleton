@@ -7,9 +7,12 @@ engine. Like the engine, the code is split into a **pure core**
 (`skeleton/src/runtime/`) that tests run headlessly, and a **thin browser shell**
 (`skeleton/player/`) that draws, plays sound and stores sessions.
 
-Revision 2 follows play-testing of the first look: a realistic séance scene built
-from layers with head-coupled parallax, a live angle readout, rest-pose centring,
-a warm-up that guides the mouse and keys by itself, and two engine fixes.
+Revision 2 followed play-testing of the first look: a live angle readout,
+rest-pose centring, a warm-up that guides the mouse and keys by itself, and two
+engine fixes. Revision 3 replaces the séance look with a calm, clean web app around
+the scene branch's isometric village diorama: a rounded bottom sheet, one amber
+accent, focus by light, dusk and night lighting, and a thinking orb for waiting
+moments.
 
 Decisions:
 
@@ -32,10 +35,16 @@ Decisions:
 - **Pixels only in the view.** The core speaks degrees and board units (0 = centre,
   1 = an answer spot). The view maps board units to the Scene's answer spots, in
   percent of the scene.
-- **The board plane is the parallax focal plane.** It never moves; layers behind it
-  (apparition) and in front (candles, smoke) shift in opposite directions. That
-  keeps answers exactly over their spots, and the plane creates no stacking context,
-  so every layer orders by its own `z`.
+- **The diorama moves as one rigid object.** The village pieces are cut from the
+  master but not painted out of the base, so moving them apart would show doubled
+  edges. Parallax tilts and shifts the whole diorama a little, and the backdrop glow
+  moves the other way.
+- **Focus is progress, not nearness.** At the middle every answer is about equally
+  near, so lighting the nearest one would always light something. The light follows
+  how far the head has come toward an answer.
+- **No UI framework.** `thinking-orbs` is used through its framework-free
+  `thinking-orbs/engine` entry. `border-beam` exists only as a React component, so
+  it is not used; the dwell line around the held answer is the player's own CSS.
 
 ## Architecture
 
@@ -70,10 +79,10 @@ skeleton/src/runtime/
 ├── RECIPE.md             # the format, for the forge team
 ├── game-folder.ts        # GameSource, loadGame, GameLoadError, http + memory sources
 ├── layout.ts             # targets (engine-identical placement), board units, anchors, whisper level
-├── scene.ts              # Scene model, scene.json parser, fallback scene, parallax shift
+├── scene.ts              # Scene model, scene.json parser (lighting variants), planchette placement, fallback, parallax
 ├── hud.ts                # readout model: current, target, best, reps per axis
 ├── centering.ts          # rest-pose measurement and CenteredPoseSource
-├── ghost-lines.ts        # the apparition's lines, prompts, pause lines, angle formatting
+├── ghost-lines.ts        # the ghost's lines, prompts, pause lines, angle formatting
 ├── input-pose-source.ts  # mouse/keys PoseSource with a speed limit and a guided mode
 ├── game-session.ts       # GameSession state machine; GameView and SoundPort ports
 ├── session-record.ts     # SessionRecord, SessionRecorder, SessionStore, memory store
@@ -106,7 +115,7 @@ reference is in `RECIPE.md`.
 interface GameSource { readText(path): Promise<string>; exists(path): Promise<boolean>; url(path): string }
 async function loadGame(source): Promise<LoadedGame>   // { recipe, url(path) }
 class GameLoadError extends Error { kind: "no-recipe" | "invalid-recipe" | "missing-assets"; issues; missing }
-function describeLoadError(err): string                 // apparition's voice, ends with a next step
+function describeLoadError(err): string                 // the ghost's voice, ends with a next step
 ```
 
 `httpGameSource` probes with HEAD (falling back to GET on 405/501) and treats an
@@ -152,8 +161,11 @@ centring → calibrating → (calibration-retry | resting) → asking → reacti
   mouse and keys, `guide(angles)` makes the virtual head demonstrate each step and
   ignores input until calibration ends.
 - After calibration, `rangeFitsRecipe` decides between `calibration-retry` and play.
-- **asking**: sets targets, draws answers, reads the prompt, updates the dwell ring
-  (a fill older than 160 ms reads as 0) and the whisper level.
+- **asking**: sets targets, draws answers, reads the prompt, updates the dwell
+  progress (a fill older than 160 ms reads as 0), and sets the focus and the whisper
+  from `focusOf` (layout.ts): progress toward a target is
+  `1 − (d − zone) / (reach − zone)` with `d` the Chebyshev distance to the target and
+  `reach` its distance from neutral; nothing is lit at or below one third.
 - **reacting**: counts a rep for the answer's movement, marks right or wrong, plays
   the slot, speaks the reaction, and holds for 2.6 s.
 - **resting**: waits until the head has been near neutral (under 6 degrees per axis)
@@ -163,8 +175,10 @@ centring → calibrating → (calibration-retry | resting) → asking → reacti
 - **Recording**: from the first question on, every frame folds the clamped angle into
   `SessionRecorder`.
 
-`GameView` gains `setParallax(head)` and `setHud(model)`. `SessionSummary` carries the
-final `HudModel`.
+`GameView` gains `setParallax(head)`, `setHud(model)`, `setFocus(id, level)`,
+`setWaiting("camera" | "warmup" | "next" | null)` and `setAct("warmup" | "questions" |
+"finished")`. `SessionSummary` carries the final `HudModel`. With mouse or keys the
+session also glides the virtual head back to the middle after each answer.
 
 ### hud.ts
 
@@ -177,18 +191,36 @@ facts (target, best tonight, reps).
 ### scene.ts
 
 `parseScene(json, url)` accepts the format written by `cut_scene.py`:
-`{ aspect, base: {file,…}, pieces: [{ id, role, z, file, litFile?, x, y, w, h }] }`,
+`{ aspect, lighting?: { default, variants }, base: { file, variants? }, pieces: [{ id,
+role, z, file, litFile?, x, y, w, h, variants?: { <name>: { file, litFile? } } }] }`,
 with boxes in percent of the master image. File names must be plain image names in
-the scene folder. It requires a planchette and all four answer spots. Each role has
-a parallax depth: apparition −0.7, board plane 0, candle +0.55, unknown roles +0.2.
-`fallbackScene(images)` builds the same structure from the current board, planchette
-and ghost images, with CSS-drawn plaques and candles.
-`parallaxShift(depth, head) = (−depth·1.6%·x, −depth·1.6%·0.6·y)`.
+the scene folder. All four answer spots are required, a board floor and planchette
+are optional, and every declared lighting must have a base image.
 
-The player looks for `scene/scene.json`. Dev serves it from
-`skeleton/assets/seance-scene-layers/`, the build copies it, and both answer `null`
-when there is no cut set yet. A game that sets its own `board` or `planchette`
-image keeps the fallback scene.
+- `lightingFor(scene, act)`: dusk (the default) for the warm-up and the end, night
+  (the second variant) for the questions.
+- `planchettePosition(scene, point)`: on the board floor, an isometric rhombus
+  inscribed in the `board` box. Each axis moves from the board centre toward its
+  landmark, board unit 1 sits at 72 percent of the rhombus, and the result is capped
+  at 94 percent, so the planchette never leaves the floor.
+- `sceneParallax(head)`: diorama shift ≤ 0.6 % / 0.36 %, tilt ≤ 2.5° / 1.5°, backdrop
+  shift ≤ 1.2 % the other way.
+- `fallbackScene({ board })`: the board image as a square plane, laid down with
+  `rotateX(58deg) rotateZ(45deg)` so its corners face left, right, top and bottom, with
+  drawn plaques at those corners (`flatBoardPosition` maps board units into it).
+
+The player loads `scene/scene.json`. Dev serves it from
+`skeleton/assets/village-layers/` when that folder has a `scene.json`, otherwise from
+the preview snapshot in `skeleton/player/public/scene/` (a WebP copy of a cut made
+with the scene branch's script). The build copies the real set over the snapshot.
+A game that sets its own `board` image uses the fallback.
+
+### Waiting orb (player/orb.ts)
+
+`ThinkingOrbCanvas` draws `MODE_FRAMES[mode](64, t, opts)` with
+`paintFrame(ctx, frame, dark = true, tint = amber)` from `thinking-orbs/engine`, on a
+requestAnimationFrame loop. It uses one still frame under reduced motion. States:
+camera → `searching`, warm-up → `listening`, next question → `breathing`.
 
 ### session-record.ts, session-store-idb.ts, chart.ts
 
@@ -210,19 +242,23 @@ which runs on the start-button click.
 
 ### Player shell
 
-`main.ts` loads the game (`?game=<id>`, default `demo`), the scene and the art.
-It shows the start panel with the cover art, disclaimer, conservative choices,
-camera or mouse/keys, "My progress" and other games. Then it wires the engine
-(camera through `CenteredPoseSource`, or `InputPoseSource`), sounds, the IndexedDB
-store and the view into a `GameSession` run by `requestAnimationFrame`. Escape
-toggles the pause. A denied camera offers mouse and keys in place.
+`main.ts` loads the game (`?game=<id>`, default `demo`) and the scene. It shows the
+start card (title, intro, a large amber "Start with camera" button, "Mouse or arrow
+keys", "My progress", other games, disclaimer, conservative choices). Then it wires
+the engine (camera through `CenteredPoseSource`, or `InputPoseSource` mapped to the
+scene and ignoring the sheet, buttons and readout), sounds, the IndexedDB store and
+the view into a `GameSession` run by `requestAnimationFrame`. Escape toggles the
+pause. A denied camera offers mouse and keys in place.
 
-The view lays the screen out as a grid: the question and the controls on top, the
-scene stage at its aspect ratio, the readout beside the stage on wide screens
-(below it otherwise), the apparition's voice line, and the permanent note. The
-left and right answer labels sit outside the board beside their spots, the top
-label right of its spot and the bottom label left of its spot, so labels cannot meet
-in the middle.
+The view (`view.ts`, `styles.css`) lays the page out as a grid: a slim top bar with
+pill controls, the diorama centred at its aspect ratio, the readout card beside it on
+wide screens (below it otherwise), the rounded bottom sheet, and the permanent note.
+The sheet holds the kicker, the question, one card per answer (ordered left, top,
+bottom, right, each with its direction cue), the waiting orb and the ghost's line.
+Each landmark that holds an answer gets a small label pill. The focused answer's
+card, pill and lit layer take `--lit`; the scene dims with `--focus`; the held card
+draws a conic-gradient line from `--dwell`. Lighting crossfades between one image
+per lighting.
 
 ## Engine fixes (head-motion-fixes.patch)
 
@@ -249,7 +285,12 @@ on the unpatched module (`engine-guards.test.ts`):
    the edge and the prescribed angle, at least 8 degrees, equal to the engine's
    placement, with a zone that excludes neutral and stays within the range.
 4. **Planchette on target**: at each placed target, `anglesToBoard` with that
-   question's anchors gives exactly an answer spot.
+   question's anchors gives exactly an answer spot, and `planchettePosition` heads
+   for that spot's landmark and never leaves the board floor.
+10. **Focus**: nothing is lit at the middle, a target is lit fully, and progress
+    never falls as the head moves toward a target.
+11. **Scene**: the village set parses with both lightings; unsafe file names and
+    missing spots are rejected; parallax stays within its limits.
 5. **Max angle**: the recorded max per direction equals the largest clamped magnitude,
    and never exceeds the range edge.
 6. **Input speed**: the virtual head never moves faster than 45 degrees per second,
@@ -291,5 +332,6 @@ Vitest with fast-check, with no network and no browser:
 - session integration
 
 The demo folder is read from disk in the session test. Browser checks (not part of
-the suite) drive Chrome with Playwright through mouse play at two viewport sizes, a
-fake camera with no face, and a denied camera.
+the suite) drive Chrome with Playwright through mouse play at three viewport sizes
+(focus, dwell, orb, lighting, layout), a fake camera with no face, a denied camera,
+parallax and reduced motion.

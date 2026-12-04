@@ -1,7 +1,7 @@
 /**
- * Built-in lines of the apparition, used when a recipe does not supply its
- * own. Voice rules (ux-voice.md): mysterious, dry-witted, kind, and every
- * line says what to do next. A pause is never framed as the player's failure.
+ * Built-in lines of the ghost, used when a recipe does not supply its own.
+ * Voice rules (ux-voice.md): mysterious, dry-witted, kind, and every line
+ * says what to do next. A pause is never framed as the player's failure.
  */
 
 import type { Direction, RecipeAxis } from "./recipe.js";
@@ -70,12 +70,13 @@ export function calibrationPrompt(axis: RecipeAxis, dir: Direction): string {
 }
 
 export const LINES = {
-  welcome: "Good evening. The board has been waiting for you. Choose how you'll play, and we'll begin with a short warm-up.",
+  welcome: "Good evening. The village has been expecting you. Choose how you'll play, and we'll start with a short warm-up.",
+  cameraStarting: "Waking the camera. The spirits are patient, and so is the board.",
   centre: "Sit comfortably and look at the middle of the board. Hold still a moment while I find your centre.",
   centreRetry: "I can't find your centre yet. Face the screen, keep your face in the light, and hold still.",
-  calibrationStart: "First, the board must learn your range. Move slowly, and stop wherever it feels comfortable.",
+  calibrationStart: "First, the board learns your range. Move slowly, and stop wherever it feels comfortable.",
   reached: "That's far enough. The board has noted it.",
-  calibrationDone: "The board now knows your range. Return to the middle, and the first question will rise.",
+  calibrationDone: "The board knows your range now. Return to the middle, and the first question will appear.",
   calibrationTooSmall:
     "The board needs a little more room to play safely. Move a touch further, only where it's comfortable, and we'll warm up again.",
   holdStill: "Turn toward the answer you believe, then hold still while the ring fills.",
@@ -83,7 +84,7 @@ export const LINES = {
   correct: "Correct. The spirits are impressed, which is rare.",
   wrong: "Not that one. The board forgives you. Return to the middle for the next question.",
   edge: "That's the edge of your range. Ease back toward the middle.",
-  finished: "The séance is over for tonight. Rest your neck. Your progress stays on this device.",
+  finished: "That's all for tonight. Rest your neck. Your progress stays on this device.",
   loadError: "This game would not open. Check that its folder is complete, then choose a game again.",
 } as const;
 

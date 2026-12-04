@@ -54,8 +54,8 @@ async function main(): Promise<void> {
   try {
     game = await loadGame(httpGameSource(`games/${gameId}/`));
   } catch (err) {
-    const view = new BoardView(root, await loadScene(DEFAULT_ART, false), DEFAULT_ART.view, "classic");
-    view.setQuestion({ text: "The board would not open" });
+    const view = new BoardView(root, await loadScene(DEFAULT_ART, false), "classic");
+    view.setQuestion({ text: "This game would not open" });
     view.showLoadError(describeLoadError(err), games.length > 1 ? () => chooseGame(games.find((g) => g.id !== gameId)?.id ?? "demo") : undefined);
     console.warn("Game failed to load", err);
     return;
@@ -63,8 +63,8 @@ async function main(): Promise<void> {
 
   const recipe = game.recipe;
   const art = resolveArt(recipe.images, (p) => game.url(p));
-  const scene = await loadScene(art, recipe.images?.board !== undefined || recipe.images?.planchette !== undefined);
-  const view = new BoardView(root, scene, art.view, recipe.theme.variant);
+  const scene = await loadScene(art, recipe.images?.board !== undefined);
+  const view = new BoardView(root, scene, recipe.theme.variant);
   const sounds = new WebAudioSounds(recipe, (p) => game.url(p));
   view.setQuestion({ text: recipe.title });
   view.say(LINES.welcome, "calm");
@@ -83,6 +83,9 @@ async function main(): Promise<void> {
 
   function showStart(): void {
     view.showPanel((p) => {
+      const eyebrow = document.createElement("p");
+      eyebrow.className = "eyebrow";
+      eyebrow.textContent = "A Halloween trivia game you answer with your head";
       const h = document.createElement("h1");
       h.textContent = recipe.title;
       const intro = document.createElement("p");
@@ -93,12 +96,14 @@ async function main(): Promise<void> {
         "A game for entertainment. It can complement a physiotherapist's program, and your physiotherapist's prescription and judgment always come first. Camera pictures never leave your device.";
       const actions = document.createElement("div");
       actions.className = "actions";
+      const start = view.button("Start with camera", true, () => void begin("camera"));
+      start.classList.add("big");
       actions.append(
-        view.button("Play with camera", true, () => void begin("camera")),
+        start,
         view.button("Mouse or arrow keys", false, () => void begin("input")),
         view.button("My progress", false, () => void showProgress()),
       );
-      p.append(h, intro, small, actions);
+      p.append(eyebrow, h, intro, actions, small);
 
       if (games.length > 1) {
         const row = document.createElement("div");
@@ -112,7 +117,7 @@ async function main(): Promise<void> {
         note.textContent = `Set up cautiously: ${recipe.conservativeChoices.join(" ")}`;
         p.append(note);
       }
-    }, { cover: true });
+    });
   }
 
   async function showProgress(): Promise<void> {
@@ -128,7 +133,13 @@ async function main(): Promise<void> {
   async function begin(mode: "camera" | "input"): Promise<void> {
     view.hidePanel();
     const unlocking = sounds.unlock();
-    const input = mode === "input" ? new InputPoseSource() : null;
+    const input =
+      mode === "input"
+        ? new InputPoseSource(systemClock, {
+            region: () => document.querySelector(".stage")?.getBoundingClientRect() ?? null,
+            ignore: (e) => e.target instanceof Element && e.target.closest(".sheet, .top, .ledger, .overlay, .note") !== null,
+          })
+        : null;
     const centering =
       mode === "camera"
         ? new CenteredPoseSource(
@@ -140,7 +151,10 @@ async function main(): Promise<void> {
           )
         : null;
     const pose: PoseSource = input ?? (centering as PoseSource);
-    if (mode === "camera") view.say("Waking the camera. This can take a few seconds.", "calm");
+    if (mode === "camera") {
+      view.say(LINES.cameraStarting, "calm");
+      view.setWaiting("camera");
+    }
     await unlocking;
 
     const engine = new HeadMotionEngine({

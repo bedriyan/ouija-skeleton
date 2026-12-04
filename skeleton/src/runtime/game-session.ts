@@ -28,12 +28,11 @@ import {
   anchorsFor,
   anglesToBoard,
   defaultAnchors,
-  distanceToNearest,
   prescriptionMax,
   rangeFitsRecipe,
   targetsForQuestion,
   usedSides,
-  whisperLevel,
+  focusOf,
   type BoardPoint,
   type QuestionTargets,
   type SideAnchors,
@@ -78,6 +77,11 @@ export interface SessionSummary {
   readonly outro: string;
 }
 
+/** What the player is waiting for; the view shows a small thinking orb and a line. */
+export type Waiting = "camera" | "warmup" | "next";
+/** Part of the session, for lighting: dusk for the warm-up, night for the questions. */
+export type Act = "warmup" | "questions" | "finished";
+
 export interface GameView {
   setQuestion(o: { kicker?: string; text: string; sub?: string }): void;
   setStepProgress(frac: number | null): void;
@@ -89,6 +93,14 @@ export interface GameView {
   /** Head position in board units, for the parallax of the scene layers. */
   setParallax(head: BoardPoint): void;
   setDwell(fill: number): void;
+  /**
+   * The answer the planchette is nearest, with a nearness 0..1 (from the head
+   * angle in degrees; 1 = inside its zone). That answer lights up and the rest
+   * dims a little. `null` clears the focus.
+   */
+  setFocus(id: string | null, level: number): void;
+  setWaiting(waiting: Waiting | null): void;
+  setAct(act: Act): void;
   say(text: string, mood: Mood): void;
   setHud(model: HudModel): void;
   showPause(info: PauseInfo, actions: { onResume: () => void; onQuit: () => void; onUseKeys?: () => void }): void;
@@ -294,6 +306,9 @@ export class GameSession {
     this.phaseStart = now;
     this.centreSamples = [];
     this.d.guide?.({ yaw: 0, pitch: 0, roll: 0 });
+    this.d.view.setAct("warmup");
+    this.d.view.setFocus(null, 0);
+    this.d.view.setWaiting(this.d.centering ? "camera" : "warmup");
     this.d.view.setQuestion({ kicker: "Warm-up", text: "Look at the middle of the board" });
     this.say(LINES.centre, "calm");
     if (!this.introSpoken && this.recipe.intro) {
@@ -307,6 +322,7 @@ export class GameSession {
   private beginCalibration(): void {
     this.phase = "calibrating";
     this.stepIndex = 0;
+    this.d.view.setWaiting("warmup");
     this.d.engine.startCalibration(prescriptionMax(this.recipe));
     this.say(LINES.calibrationStart, "calm");
     this.showStep();
@@ -338,6 +354,7 @@ export class GameSession {
     const tooSmall = !result || !rangeFitsRecipe(this.recipe, range, this.margin);
     if (tooSmall) {
       this.phase = "calibration-retry";
+      this.d.view.setWaiting(null);
       this.say(LINES.calibrationTooSmall, "slow");
       this.d.view.setQuestion({ text: "Let's warm up once more" });
       this.d.view.showRetryCalibration(LINES.calibrationTooSmall, () => this.retryCalibration());
@@ -350,6 +367,9 @@ export class GameSession {
   private enterRest(heading: string, line: string): void {
     this.phase = "resting";
     this.restSince = null;
+    this.d.view.setAct("questions");
+    this.d.view.setFocus(null, 0);
+    this.d.view.setWaiting("next");
     this.d.view.clearMarks();
     this.d.view.setAnswers([]);
     this.d.view.setDwell(0);
@@ -367,6 +387,8 @@ export class GameSession {
     }
     this.phase = "asking";
     this.recording = true;
+    this.d.view.setWaiting(null);
+    this.d.view.setAct("questions");
     this.question = q;
     this.dwell = { fill: 0, at: -Infinity, id: null };
     this.restSince = null;
@@ -399,6 +421,7 @@ export class GameSession {
     this.phase = "reacting";
     this.d.engine.setTargets([]);
     this.d.sound.whisper(0);
+    this.d.view.setFocus(id, 1);
     const correct = id === q.answer;
     const movement = this.movementOf.get(`${q.id}/${id}`);
     this.recorder.answer({ questionId: q.id, optionId: id, correct, ...(movement ? { movement } : {}) });
@@ -421,6 +444,7 @@ export class GameSession {
         this.dwell = { fill: 0, at: -Infinity, id: null };
         this.d.sound.silence();
         this.d.view.setDwell(0);
+        this.d.view.setFocus(null, 0);
         if (this.activeId) this.d.view.markAnswer(this.activeId, null);
         this.activeId = null;
         this.d.view.setPlanchette(this.shown, { edge: false, frozen: true });
@@ -516,7 +540,12 @@ export class GameSession {
         if (now >= this.phaseUntil) {
           this.qIndex += 1;
           if (this.qIndex >= this.recipe.questions.length) void this.finish("finished");
-          else this.enterRest("Return to the middle", LINES.rest);
+          else {
+            this.enterRest("Return to the middle", LINES.rest);
+            // Mouse or keys: glide back to the middle by itself, then hand control back.
+            this.d.guide?.({ yaw: 0, pitch: 0, roll: 0 });
+            this.d.guide?.(null);
+          }
         }
         break;
       case "resting":
@@ -598,9 +627,10 @@ export class GameSession {
     this.d.view.setDwell(fill);
 
     if (angles && this.targets) {
-      const near = distanceToNearest(angles, this.targets.placed);
-      const zone = near ? (this.targets.placed.find((p) => p.id === near.id)?.zoneRadiusDeg ?? 4) : 4;
-      this.d.sound.whisper(near ? whisperLevel(near.deg, zone) : 0);
+      // Light and whisper follow progress toward an answer, never mere nearness at the middle.
+      const focus = focusOf(angles, this.targets.placed);
+      this.d.sound.whisper(focus ? focus.level : 0);
+      this.d.view.setFocus(focus ? focus.id : null, focus ? focus.level : 0);
     }
   }
 
@@ -623,7 +653,7 @@ export class GameSession {
         return "Warm-up";
       case "finished":
       case "quit":
-        return "Tonight's séance";
+        return "Tonight's session";
       default:
         return `Question ${Math.min(this.qIndex + 1, this.recipe.questions.length)} of ${this.recipe.questions.length}`;
     }
@@ -697,7 +727,10 @@ export class GameSession {
       stage: this.stageText(),
     });
     this.say(outro, "happy");
-    this.d.view.setQuestion({ text: "The séance is over", sub: `${record.reps} of ${this.prescribedReps} reps` });
+    this.d.view.setWaiting(null);
+    this.d.view.setFocus(null, 0);
+    this.d.view.setAct("finished");
+    this.d.view.setQuestion({ text: "That's all for tonight", sub: `${record.reps} of ${this.prescribedReps} reps` });
     if (reason === "finished") this.d.sound.speak(this.recipe.outro ?? { text: outro });
     this.d.view.setHud(hud);
     this.d.view.showSummary({

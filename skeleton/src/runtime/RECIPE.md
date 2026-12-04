@@ -42,7 +42,7 @@ the same text (tested as a property).
 | `schemaVersion` | `1` | yes | Exactly `1`. |
 | `title` | string | yes | 1 to 80 characters. Drawn by the UI. |
 | `language` | string | no | BCP-47 tag (`en`, `tr`, `pt-BR`). Voice for speech synthesis. Default `en`. |
-| `theme` | `{ variant }` | yes | `variant`: `classic`, `kids` or `midnight`. Adjusts the colours of the same séance room. |
+| `theme` | `{ variant }` | yes | `variant`: `classic`, `kids` or `midnight`. Adjusts the page colours around the same village scene. |
 | `dwellSeconds` | number | yes | 0.5 to 10. How long the head must stay on an answer to choose it. One value per game. |
 | `movements` | Movement[] | yes | 1 to 6. |
 | `questions` | Question[] | yes | 1 to 100. |
@@ -105,7 +105,7 @@ change the length of the game.
 | --- | --- |
 | `id` | Id rules as above. Unique among questions. |
 | `prompt` | Line. Shown in large text and read aloud. |
-| `hint` | Optional Line. Shown as the apparition's line while the question is up. |
+| `hint` | Optional Line. Shown as the ghost's line while the question is up. |
 | `options` | 2 to 4 options. |
 | `answer` | The `id` of exactly one option. |
 | `onCorrect`, `onWrong` | Optional Lines. Without them the runtime uses its own lines. |
@@ -149,18 +149,18 @@ says what to do next.
 
 ## Images
 
-All optional. A missing slot uses the art bundled with the player.
+All optional. The format accepts these slots; what the current player does
+with them:
 
-| Slot | Used for |
+| Slot | Current player |
 | --- | --- |
-| `board` | The board (fallback scene). |
-| `planchette` | The planchette (fallback scene). |
-| `cover` | The start screen background. |
-| `ghostCalm`, `ghostHappy`, `ghostOops`, `ghostSlow` | The apparition, by mood (fallback scene). |
+| `board` | Replaces the village with this board, laid down in isometric view (the fallback scene). |
+| `cover` | Accepted, not shown. |
+| `planchette`, `ghostCalm`, `ghostHappy`, `ghostOops`, `ghostSlow` | Accepted, not shown (the planchette is drawn by the UI). |
 
-Setting `board` or `planchette` keeps the game on the fallback scene,
-because the layered séance scene is cut from one master image.
-Images must be `.png`, `.jpg`, `.jpeg` or `.webp` and contain no text.
+Without `board`, the game plays on the village diorama, which is one master
+image cut into layers and not part of the game folder. Images must be
+`.png`, `.jpg`, `.jpeg` or `.webp` and contain no text.
 
 ## Sounds
 

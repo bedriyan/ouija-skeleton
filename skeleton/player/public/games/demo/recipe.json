@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "title": "The Midnight Séance",
+  "title": "Lantern Square Trivia",
   "language": "en",
   "theme": {
     "variant": "classic"
@@ -122,11 +122,8 @@
     "text": "Three questions tonight. Answer each by turning your head toward it, and hold still while the ring fills."
   },
   "outro": {
-    "text": "The séance is over for tonight. Rest your neck.",
+    "text": "That's all for tonight. Rest your neck.",
     "audio": "audio/outro.wav"
-  },
-  "images": {
-    "cover": "images/cover.jpg"
   },
   "sounds": {
     "whisper": "audio/whisper.wav",

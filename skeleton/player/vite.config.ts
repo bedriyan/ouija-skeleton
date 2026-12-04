@@ -1,4 +1,4 @@
-import { cpSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
@@ -8,8 +8,13 @@ const repoRoot = resolve(here, "../..");
 const appsDir = join(repoRoot, "apps");
 const publicGames = join(here, "public", "games");
 const wasmDir = join(repoRoot, "node_modules", "@mediapipe", "tasks-vision", "wasm");
-/** The layered séance scene cut by skeleton/scripts/cut_scene.py (scene branch). */
-const sceneDir = join(here, "..", "assets", "seance-scene-layers");
+/**
+ * The village layers cut by skeleton/scripts/cut_scene.py (scene branch). When
+ * that folder has a scene.json it wins over the preview snapshot in
+ * public/scene/, in dev and in the build.
+ */
+const sceneDir = join(here, "..", "assets", "village-layers");
+const hasSceneSet = (): boolean => existsSync(join(sceneDir, "scene.json"));
 
 const MIME: Record<string, string> = {
   ".json": "application/json",
@@ -54,7 +59,8 @@ function listGames(): Array<{ id: string; title: string; dir: string }> {
  *  - apps/<name>/ game folders at /games/<name>/...
  *  - /games/index.json (the list of games)
  *  - the MediaPipe wasm at /mediapipe/wasm/ (kept out of git)
- *  - the layered scene at /scene/ (only once its scene.json exists)
+ *  - the village layers at /scene/ (skeleton/assets/village-layers/ once cut,
+ *    otherwise the preview snapshot in public/scene/)
  */
 function playerAssets(): Plugin {
   const serve = (root: string, rel: string, res: import("node:http").ServerResponse): boolean => {
@@ -75,13 +81,7 @@ function playerAssets(): Plugin {
           return;
         }
         if (url.startsWith("/mediapipe/wasm/") && serve(wasmDir, url.slice("/mediapipe/wasm/".length), res)) return;
-        if (url.startsWith("/scene/") && serve(sceneDir, url.slice("/scene/".length), res)) return;
-        if (url === "/scene/scene.json") {
-          // No cut set yet: the player uses its fallback scene.
-          res.setHeader("Content-Type", "application/json");
-          res.end("null");
-          return;
-        }
+        if (url.startsWith("/scene/") && hasSceneSet() && serve(sceneDir, url.slice("/scene/".length), res)) return;
         const m = /^\/games\/([^/]+)\/(.+)$/.exec(url);
         if (m && m[1] && m[2] && existsSync(join(appsDir, m[1])) && serve(join(appsDir, m[1]), m[2], res)) return;
         next();
@@ -96,10 +96,13 @@ function playerAssets(): Plugin {
       }
       writeFileSync(join(out, "games", "index.json"), JSON.stringify(games.map(({ id, title }) => ({ id, title }))));
       if (existsSync(wasmDir)) cpSync(wasmDir, join(out, "mediapipe", "wasm"), { recursive: true });
-      if (existsSync(join(sceneDir, "scene.json"))) cpSync(sceneDir, join(out, "scene"), { recursive: true });
-      else {
-        mkdirSync(join(out, "scene"), { recursive: true });
-        writeFileSync(join(out, "scene", "scene.json"), "null");
+      if (hasSceneSet()) {
+        rmSync(join(out, "scene"), { recursive: true, force: true });
+        cpSync(sceneDir, join(out, "scene"), {
+          recursive: true,
+          // Only what the player loads: scene.json and the layer images.
+          filter: (f) => statSync(f).isDirectory() || /\.(json|png|webp|jpe?g)$/i.test(f),
+        });
       }
     },
   };

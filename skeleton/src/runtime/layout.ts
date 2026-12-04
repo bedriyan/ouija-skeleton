@@ -209,3 +209,31 @@ export function whisperLevel(deg: number, zoneRadiusDeg: number, farDeg = 22): n
   const t = 1 - (deg - zoneRadiusDeg) / (farDeg - zoneRadiusDeg);
   return t * t * (3 - 2 * t);
 }
+
+/** Below this progress toward an answer, nothing is lit. */
+export const FOCUS_THRESHOLD = 1 / 3;
+
+/**
+ * How far the head has come from the middle toward each target, 0..1, in
+ * degrees: 1 minus the (Chebyshev) distance to the target divided by the
+ * target's own distance from neutral. 0 at the middle and anywhere at least
+ * as far from the target as the middle is; 1 inside its zone.
+ */
+export function focusLevel(a: HeadAngles, t: PlacedTarget): number {
+  const d = Math.max(Math.abs(a.yaw - t.angles.yaw), Math.abs(a.pitch - t.angles.pitch), Math.abs(a.roll - t.angles.roll));
+  if (d <= t.zoneRadiusDeg) return 1;
+  const reach = Math.max(Math.abs(t.angles.yaw), Math.abs(t.angles.pitch), Math.abs(t.angles.roll));
+  if (!(reach > t.zoneRadiusDeg)) return 0;
+  return Math.max(0, Math.min(1, 1 - (d - t.zoneRadiusDeg) / (reach - t.zoneRadiusDeg)));
+}
+
+/** The answer the head is heading toward, if past FOCUS_THRESHOLD, with its level rescaled to 0..1. */
+export function focusOf(a: HeadAngles, targets: ReadonlyArray<PlacedTarget>): { id: string; level: number } | null {
+  let best: { id: string; raw: number } | null = null;
+  for (const t of targets) {
+    const raw = focusLevel(a, t);
+    if (best === null || raw > best.raw) best = { id: t.id, raw };
+  }
+  if (!best || best.raw <= FOCUS_THRESHOLD) return null;
+  return { id: best.id, level: (best.raw - FOCUS_THRESHOLD) / (1 - FOCUS_THRESHOLD) };
+}
