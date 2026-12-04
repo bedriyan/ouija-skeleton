@@ -1,7 +1,6 @@
 ---
-description: Cute-spooky tone for all game UI copy. Applies to UI files only (templates, styles, pages, and app UI code)
-globs: **/*.tsx, **/*.css, **/*.html, apps/**/src/**, skeleton/src/ghost-voice/**
-alwaysApply: false
+inclusion: fileMatch
+fileMatchPattern: ["**/*.tsx", "**/*.css", "**/*.html", "apps/**/src/**", "skeleton/src/ghost-voice/**"]
 ---
 
 # UX voice

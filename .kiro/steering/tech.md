@@ -1,6 +1,5 @@
 ---
-description: Stack, units, on-device privacy, and key handling rules
-alwaysApply: true
+inclusion: always
 ---
 
 # Tech

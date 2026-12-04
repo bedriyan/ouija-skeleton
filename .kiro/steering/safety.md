@@ -1,6 +1,5 @@
 ---
-description: Movement safety rules — safe range, jerk pause, edge warnings. Always applies, in every file
-alwaysApply: true
+inclusion: always
 ---
 
 # Safety

@@ -1,6 +1,5 @@
 ---
-description: Repo layout and what a generated app is allowed to contain
-alwaysApply: true
+inclusion: always
 ---
 
 # Structure

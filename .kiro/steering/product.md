@@ -1,6 +1,5 @@
 ---
-description: Who the Ouija skeleton is for, the problem it solves, and how it may be presented
-alwaysApply: true
+inclusion: always
 ---
 
 # Product
