@@ -1,0 +1,23 @@
+board-top (concept: the game background, blank wooden Ouija board from above)
+
+Prompt:
+An old wooden Ouija spirit board seen from directly above, filling the whole
+frame, warm candlelight with a soft amber glow, gentle fog drifting at the
+edges, cute-spooky Halloween illustration, cozy and inviting, hand-painted
+texture, muted warm palette. The weathered wooden board is blank and empty,
+with an ornate carved decorative border and aged brass corner details. No
+letters, no numbers, no words, no writing, no text of any kind on the board
+surface. A friendly little ghost with big soft eyes and a shy smile hovers
+near one corner, peeking at the board. Softly glowing candle light from just
+outside the frame. Not scary, not gory, warm and friendly.
+
+Model: klein (FLUX 3 Image Klein)
+Size: 1536x1024
+Steps: 16 (tool default)
+Seed: not set
+Reference: none
+
+Notes:
+No text in board art — image models render letters unreliably. All game text
+(alphabet, numbers, YES/NO, answer labels) is drawn in the UI layer.
+Previous run (garbled letters): replaced by this blank-board version.
