@@ -1,0 +1,8 @@
+Full prompt:
+A friendly little ghost, cute-spooky Halloween illustration, cozy and inviting, hand-painted texture, muted warm palette, warm candlelight glow. The ghost is joyful and cheering, bright open smile, big happy sparkling eyes, little rounded arms raised in celebration, gentle bounce with a few small warm sparkle motes around it, soft translucent body with amber rim light. Single centered character on a plain solid very dark neutral background, no other objects, no text, no letters, no numbers, no writing.
+
+Model: zit
+Size: 1024x1024
+Steps: 9 (tool default)
+Seed: not set
+Reference image: none

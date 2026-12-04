@@ -1,0 +1,8 @@
+Full prompt:
+A friendly little ghost, cute-spooky Halloween illustration, cozy and inviting, hand-painted texture, muted warm palette, warm candlelight glow. The ghost makes a gentle, kind 'oops' expression: small wry apologetic smile, one eye slightly squinted, one rounded hand raised near its mouth as if softly saying oops, a tiny sweat-free calm demeanor, never sad or scary, soft translucent body with amber rim light. Single centered character on a plain solid very dark neutral background, no other objects, no text, no letters, no numbers, no writing.
+
+Model: zit
+Size: 1024x1024
+Steps: 9 (tool default)
+Seed: not set
+Reference image: none
