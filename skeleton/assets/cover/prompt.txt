@@ -1,0 +1,8 @@
+Full prompt:
+An old wooden Ouija spirit board, warm candlelight, soft fog, a friendly little ghost, cute-spooky Halloween illustration, cozy and inviting, hand-painted texture, muted warm palette. Wide cozy scene: the weathered wooden spirit board seen from above lies on a dark table, blank carved surface with decorative border only, candles with soft amber flames at the corners, a softly glowing heart-shaped planchette resting on the board, the little friendly ghost hovering beside it with big soft eyes and a gentle smile, wisps of soft fog, warm glow, deep shadows kept gentle. No text, no letters, no numbers, no writing anywhere.
+
+Model: klein
+Size: 1536x1024
+Steps: 16 (tool default)
+Seed: not set
+Reference image: none
