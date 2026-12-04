@@ -1,0 +1,203 @@
+{
+  "scene": "seance-scene",
+  "aspect": 1.5,
+  "master": {
+    "w": 1536,
+    "h": 1024
+  },
+  "units": "percent of master image; x,y = top-left of the piece",
+  "base": {
+    "file": "base.png",
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 100,
+    "z": 0
+  },
+  "pieces": [
+    {
+      "id": "apparition",
+      "role": "apparition",
+      "z": 5,
+      "file": "apparition.png",
+      "x": 40.0391,
+      "y": 1.0742,
+      "w": 15.5599,
+      "h": 35.5469,
+      "centreX": 47.819,
+      "centreY": 18.8477,
+      "px": {
+        "x": 615,
+        "y": 11,
+        "w": 239,
+        "h": 364
+      }
+    },
+    {
+      "id": "spot-left",
+      "role": "answer-left",
+      "z": 10,
+      "file": "spot-left.png",
+      "x": 25.4557,
+      "y": 63.6719,
+      "w": 9.7656,
+      "h": 10.6445,
+      "centreX": 30.3385,
+      "centreY": 68.9941,
+      "px": {
+        "x": 391,
+        "y": 652,
+        "w": 150,
+        "h": 109
+      },
+      "litFile": "spot-left-lit.png"
+    },
+    {
+      "id": "spot-right",
+      "role": "answer-right",
+      "z": 10,
+      "file": "spot-right.png",
+      "x": 69.8568,
+      "y": 50.293,
+      "w": 11.7188,
+      "h": 10.6445,
+      "centreX": 75.7161,
+      "centreY": 55.6152,
+      "px": {
+        "x": 1073,
+        "y": 515,
+        "w": 180,
+        "h": 109
+      },
+      "litFile": "spot-right-lit.png"
+    },
+    {
+      "id": "spot-top",
+      "role": "answer-top",
+      "z": 10,
+      "file": "spot-top.png",
+      "x": 47.2656,
+      "y": 45.3125,
+      "w": 9.6354,
+      "h": 9.4727,
+      "centreX": 52.0833,
+      "centreY": 50.0488,
+      "px": {
+        "x": 726,
+        "y": 464,
+        "w": 148,
+        "h": 97
+      },
+      "litFile": "spot-top-lit.png"
+    },
+    {
+      "id": "spot-bottom",
+      "role": "answer-bottom",
+      "z": 10,
+      "file": "spot-bottom.png",
+      "x": 53.4505,
+      "y": 66.9922,
+      "w": 13.8021,
+      "h": 13.5742,
+      "centreX": 60.3516,
+      "centreY": 73.7793,
+      "px": {
+        "x": 821,
+        "y": 686,
+        "w": 212,
+        "h": 139
+      },
+      "litFile": "spot-bottom-lit.png"
+    },
+    {
+      "id": "candle-1",
+      "role": "candle",
+      "z": 20,
+      "file": "candle-1.png",
+      "x": 4.362,
+      "y": 36.7188,
+      "w": 12.8255,
+      "h": 39.4531,
+      "centreX": 10.7747,
+      "centreY": 56.4453,
+      "px": {
+        "x": 67,
+        "y": 376,
+        "w": 197,
+        "h": 404
+      }
+    },
+    {
+      "id": "candle-2",
+      "role": "candle",
+      "z": 20,
+      "file": "candle-2.png",
+      "x": 22.1354,
+      "y": 25.1953,
+      "w": 8.5286,
+      "h": 28.418,
+      "centreX": 26.3997,
+      "centreY": 39.4043,
+      "px": {
+        "x": 340,
+        "y": 258,
+        "w": 131,
+        "h": 291
+      }
+    },
+    {
+      "id": "candle-3",
+      "role": "candle",
+      "z": 20,
+      "file": "candle-3.png",
+      "x": 74.8698,
+      "y": 20.9961,
+      "w": 8.5286,
+      "h": 30.0781,
+      "centreX": 79.1341,
+      "centreY": 36.0352,
+      "px": {
+        "x": 1150,
+        "y": 215,
+        "w": 131,
+        "h": 308
+      }
+    },
+    {
+      "id": "candle-4",
+      "role": "candle",
+      "z": 20,
+      "file": "candle-4.png",
+      "x": 85.9375,
+      "y": 13.8672,
+      "w": 10.7422,
+      "h": 40.918,
+      "centreX": 91.3086,
+      "centreY": 34.3262,
+      "px": {
+        "x": 1320,
+        "y": 142,
+        "w": 165,
+        "h": 419
+      }
+    },
+    {
+      "id": "planchette",
+      "role": "planchette",
+      "z": 30,
+      "file": "planchette.png",
+      "x": 42.6432,
+      "y": 53.6133,
+      "w": 15.6901,
+      "h": 14.4531,
+      "centreX": 50.4883,
+      "centreY": 60.8398,
+      "px": {
+        "x": 655,
+        "y": 549,
+        "w": 241,
+        "h": 148
+      }
+    }
+  ]
+}
