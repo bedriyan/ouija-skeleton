@@ -260,7 +260,8 @@ export class BoardView implements GameView {
     const w = this.stage.clientWidth;
     const move = (node: HTMLElement, depth: number): void => {
       const s = parallaxShift(depth, head);
-      node.style.transform = `translate3d(${(s.x / 100) * w}px, ${(s.y / 100) * w}px, 0)`;
+      const px = (v: number): string => (Math.round(v * 10) / 10 + 0).toFixed(1);
+      node.style.transform = `translate3d(${px((s.x / 100) * w)}px, ${px((s.y / 100) * w)}px, 0)`;
     };
     for (const d of this.depthNodes) move(d.node, d.layer.depth);
     this.fogNodes.forEach((f, i) => move(f, 0.85 + i * 0.25));

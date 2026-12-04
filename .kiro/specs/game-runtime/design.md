@@ -2,33 +2,40 @@
 
 ## Overview
 
-The runtime loads a game folder, validates it, and plays it on the
-head-motion engine. The code splits like the engine: a **pure core** that tests
-run headlessly, and a **thin browser shell** that draws and plays sound.
+The runtime loads a game folder, validates it, and plays it on the head-motion
+engine. Like the engine, the code is split into a **pure core**
+(`skeleton/src/runtime/`) that tests run headlessly, and a **thin browser shell**
+(`skeleton/player/`) that draws, plays sound and stores sessions.
+
+Revision 2 follows play-testing of the first look: a realistic séance scene built
+from layers with head-coupled parallax, a live angle readout, rest-pose centring,
+a warm-up that guides the mouse and keys by itself, and two engine fixes.
 
 Decisions:
 
-- **One module defines the recipe** (`recipe.ts`). It is hand-written TypeScript,
-  not JSON Schema plus a library, so there is no new dependency and the forge
-  imports the same validator. `RECIPE.md` documents it for humans.
+- **One module defines the recipe** (`recipe.ts`), hand-written with no schema
+  library. The forge vendors the same file verbatim (`recipe-format.ts`, from
+  commit `56dd943`; unchanged since) and re-exports it after the merge.
+  `RECIPE.md` documents it.
 - **Options bind to a movement and a direction, not to coordinates.** The runtime
-  derives target angles after calibration, so a recipe can never place a target
-  beyond the range. The recipe says "turn, negative"; the runtime decides the degrees.
-- **Targets sit at 80 percent of the calibrated edge**, never at the extreme, and
-  the zone radius is 4 to 8 degrees but under half the target angle, so neutral is
-  never inside a zone. Angles below 12 degrees are rejected by the schema, and a
-  calibrated side below 12 degrees is not used.
-- **The session is a state machine driven by `frame(now)`**, with time read from an
-  injected clock. Tests drive it with `FakePoseSource`, `FakeClock` and
-  `engine.tick(now)`, so there are no timers in the core.
-- **Ports for everything with a side effect:** `GameView`, `SoundPort`,
-  `SessionStore`, `GameSource`. The browser shell implements them.
-- **Assets are checked before play.** The loader probes every referenced path, so
-  a game never runs with a missing file.
-- **The engine is used unchanged.** The runtime reads head-motion's public API
-  (`HeadMotionEngine`, `PoseSource`, `placeTarget`, `clampToSafeRange`, events).
-  The planchette is drawn from `pose.latest()` clamped to the Safe_Range, and
-  freezes on pause.
+  derives target angles after calibration, so a recipe cannot place a target beyond
+  the range.
+- **The engine's placement is the truth.** `targetsForQuestion` places targets with
+  the same `placeTarget` and margin the engine uses (twice the edge band), and the
+  session draws, whispers and reports from `engine.activeTargets()`. A property
+  test checks that the two agree.
+- **The session is a state machine driven by `frame(now)`**, with time from the
+  engine's injected clock. Tests drive it with `FakePoseSource`, `FakeClock`,
+  `engine.tick(now)` and no timers.
+- **Ports for every side effect:** `GameView`, `SoundPort`, `SessionStore`,
+  `GameSource`. The browser shell implements them.
+- **Pixels only in the view.** The core speaks degrees and board units (0 = centre,
+  1 = an answer spot). The view maps board units to the Scene's answer spots, in
+  percent of the scene.
+- **The board plane is the parallax focal plane.** It never moves; layers behind it
+  (apparition) and in front (candles, smoke) shift in opposite directions. That
+  keeps answers exactly over their spots, and the plane creates no stacking context,
+  so every layer orders by its own `z`.
 
 ## Architecture
 
@@ -41,10 +48,14 @@ flowchart LR
   Folder --> GS[GameSource<br/>http or memory]
   GS --> LG[loadGame<br/>validate + asset check]
   LG --> GSN[GameSession<br/>state machine]
-  PS[PoseSource<br/>camera or Input_Source] --> ENG[HeadMotionEngine]
+  CAM[MediaPipe camera] --> CEN[CenteredPoseSource<br/>rest-pose offset]
+  INP[InputPoseSource<br/>mouse / keys] --> ENG
+  CEN --> ENG[HeadMotionEngine]
   ENG -- events --> GSN
-  GSN -- layout --> LAY[layout.ts<br/>targets in degrees]
-  GSN --> VIEW[GameView<br/>BoardView DOM]
+  GSN -- placement --> LAY[layout.ts<br/>targets in degrees]
+  GSN --> HUD[hud.ts<br/>readout model]
+  GSN --> VIEW[GameView = BoardView<br/>layer stack]
+  SC[scene.json or fallback] --> VIEW
   GSN --> SND[SoundPort<br/>Web Audio + speech]
   GSN --> REC[SessionRecorder]
   REC --> STORE[SessionStore<br/>IndexedDB]
@@ -55,180 +66,230 @@ flowchart LR
 
 ```
 skeleton/src/runtime/
-├── recipe.ts            # types + validateRecipe/parse/serialize + asset refs (the contract)
-├── RECIPE.md            # the format, for the forge team
-├── game-folder.ts       # GameSource, loadGame, GameLoadError, http + memory sources
-├── layout.ts            # angles -> board points, option targets, zones, whisper level
-├── ghost-lines.ts       # built-in ghost lines, calibration prompts, pause lines
-├── input-pose-source.ts # mouse / keys PoseSource with a speed limit
-├── session-record.ts    # SessionRecord, SessionRecorder, SessionStore, memory store
-├── session-store-idb.ts # IndexedDB SessionStore
-├── chart.ts             # progress chart model + SVG
-├── game-session.ts      # GameSession state machine, GameView and SoundPort ports
-├── sounds.ts            # WebAudio SoundPort + synthesized fallback + speech
-└── recipe-generators.ts # fast-check generators (tests only)
-skeleton/player/         # browser shell (Vite root)
-├── index.html  styles.css  main.ts  view.ts
-├── vite.config.ts       # serves/copies apps/* games, wasm, games index
-└── public/{games/demo, mediapipe/face_landmarker.task}
-skeleton/scripts/make-demo-audio.mjs   # writes the demo's placeholder sounds
+├── recipe.ts             # the contract: types, validateRecipe, parse/serialize, asset refs
+├── RECIPE.md             # the format, for the forge team
+├── game-folder.ts        # GameSource, loadGame, GameLoadError, http + memory sources
+├── layout.ts             # targets (engine-identical placement), board units, anchors, whisper level
+├── scene.ts              # Scene model, scene.json parser, fallback scene, parallax shift
+├── hud.ts                # readout model: current, target, best, reps per axis
+├── centering.ts          # rest-pose measurement and CenteredPoseSource
+├── ghost-lines.ts        # the apparition's lines, prompts, pause lines, angle formatting
+├── input-pose-source.ts  # mouse/keys PoseSource with a speed limit and a guided mode
+├── game-session.ts       # GameSession state machine; GameView and SoundPort ports
+├── session-record.ts     # SessionRecord, SessionRecorder, SessionStore, memory store
+├── session-store-idb.ts  # IndexedDB store
+├── chart.ts              # progress chart model and SVG
+├── sounds.ts             # Web Audio SoundPort, speech fallback, mute
+├── synth.ts              # soft synthesized fallback sounds and WAV encoding
+└── recipe-generators.ts  # fast-check generators (tests only)
+skeleton/player/          # browser shell (Vite root)
+├── index.html  styles.css  main.ts  view.ts  defaults.ts
+├── vite.config.ts        # serves/copies apps/* games, games index, wasm, scene set
+└── public/{art, games/demo, mediapipe/face_landmarker.task}
+skeleton/scripts/make-demo-audio.mjs
 vercel.json
+.kiro/specs/game-runtime/head-motion-fixes.patch
 ```
 
 ## Components
 
 ### recipe.ts
 
-`validateRecipe(unknown): RecipeResult` returns a normalized `Recipe` (known fields
-only, canonical key order) or a list of `{path, message}`. `parseRecipe(text)`,
-`serializeRecipe(recipe)`, `collectAssetRefs(recipe)`, `missingAssets(recipe, available)`.
-
-Shape (see RECIPE.md for the full table):
-
-```jsonc
-{
-  "schemaVersion": 1, "title": "...", "language": "en",
-  "theme": { "variant": "classic" },          // classic | kids | midnight
-  "dwellSeconds": 1.5,
-  "movements": [{ "id": "turn", "axis": "yaw", "angleDeg": 25, "reps": 6 }],
-  "intro": { "text": "...", "audio": "audio/intro.mp3" },
-  "images": { "board": "images/board.jpg", ... },
-  "sounds": { "whisper": "audio/whisper.wav", ... },
-  "questions": [{
-    "id": "q1", "prompt": { "text": "...", "audio": "audio/q1.mp3" },
-    "hint": { "text": "..." }, "onCorrect": { "text": "..." }, "onWrong": { "text": "..." },
-    "options": [{ "id": "a", "text": "Black cat", "movement": "turn", "direction": "negative" }],
-    "answer": "a"
-  }]
-}
-```
-
-Reps: each answer selected counts as one rep. `reps` on a Movement is the prescribed
-number, shown in the summary next to what was done; it does not change the length of the game.
-Dwell time is one value per game, because the engine has one dwell setting.
+`validateRecipe(unknown)` returns a normalized `Recipe` (known fields only, canonical
+key order) or a list of `{ path, message }`. Also `parseRecipe`, `serializeRecipe`,
+`collectAssetRefs`, `missingAssets` and `isSafeRelativePath`. The full field
+reference is in `RECIPE.md`.
 
 ### game-folder.ts
 
 ```ts
 interface GameSource { readText(path): Promise<string>; exists(path): Promise<boolean>; url(path): string }
 async function loadGame(source): Promise<LoadedGame>   // { recipe, url(path) }
-class GameLoadError extends Error { kind: "no-recipe"|"invalid-recipe"|"missing-assets"; issues; missing }
-function describeLoadError(err): string                 // ghost voice + next step
+class GameLoadError extends Error { kind: "no-recipe" | "invalid-recipe" | "missing-assets"; issues; missing }
+function describeLoadError(err): string                 // apparition's voice, ends with a next step
 ```
 
-`httpGameSource(baseUrl)` probes with HEAD and treats an HTML response as "missing"
-(a dev server's fallback page). `memoryGameSource(files)` is for tests.
+`httpGameSource` probes with HEAD (falling back to GET on 405/501) and treats an
+HTML response as missing, because a dev server answers unknown paths with its page.
 
 ### layout.ts
 
-- `anglesToBoard(angles, range)`: yaw to x, pitch to y, roll along the diagonal, each
-  normalized by the range edge on its own side, so 1 means "at the edge".
-- `optionAngles(movement, direction, range)`: `min(angleDeg, 0.8 * edge)` with the sign
-  of the direction, or `null` when the edge is under 12 degrees.
-- `targetsForQuestion(question, recipe, range)`: specs and `placeTarget`-clamped targets.
-- `zoneRadiusFor(deg) = clamp(0.3 * deg, 4, 8)`.
-- `prescriptionMax(recipe)`: largest angle per axis, 0 for unused axes.
-- `whisperLevel(deg, zone)`: smoothstep from silent at 22 degrees to full inside the zone.
+- `optionAngles(movement, direction, range)`: `min(angleDeg, 0.8 * edge)` with the
+  sign of the direction, or `null` when the edge is under 12 degrees.
+- `targetsForQuestion(q, recipe, range, margin)`: places each option's angle with
+  `placeTarget(…, margin)`. A placed angle under 8 degrees is unusable. The zone
+  radius is `min(clamp(0.3·deg, 4, 8), 0.45·deg)`, so neutral is never in a zone.
+  The specs are already placed, so the engine's placement leaves them unchanged.
+- `rangeFitsRecipe(recipe, range, margin)`: every option of every question is usable.
+- `anglesToBoard(angles, range, anchors)`: board units per axis, where each side's
+  anchor is that side's target angle (or 0.8 of the edge when no target is there).
+  The planchette therefore sits on an answer spot exactly when the head is on target.
+  Clamped to ±1.3.
+- `prescriptionMax`, `usedSides`, `distanceToNearest`, `whisperLevel`.
+
+### centering.ts
+
+`restPose(samples)` averages samples whose spread is at most 6 degrees per axis and
+whose mean is at most 12 degrees off zero, and returns null otherwise.
+`CenteredPoseSource` wraps the camera source. It subtracts an offset that moves
+toward the measured rest pose at no more than 10 degrees per second, so the
+correction can never trip the jerk detector. Timestamps and reliability pass through
+unchanged.
 
 ### game-session.ts
 
-Phases: `calibrating` → `calibration-retry` | `calibration-done` → `asking` →
-`reacting` → `resting` → (`asking` | `finished`).
+Phases:
 
-```ts
-interface GameView { setQuestion; setStepProgress; setAnswers; markAnswer; clearMarks;
-  setPlanchette; setDwell; say; setReps; showPause(reason, canResume); hidePause();
-  showRetryCalibration(); showSummary(summary) }
-interface SoundPort { unlock(); slot(name); whisper(level); speak(line); stopSpeech(); silence(); setMuted(b) }
-class GameSession { constructor(recipe, ports, opts); start(); frame(now); pause(); resume(); quit() }
+```
+centring → calibrating → (calibration-retry | resting) → asking → reacting → resting → … → finished
 ```
 
-Responsibilities: start the engine, run calibration steps (4.5 s each, timed by the
-clock), check the calibrated sides, set the question's targets, react to engine
-events, hold the reaction for 2.4 s, wait for 700 ms near neutral, then continue.
-Planchette position and the recorder's max angles come from `pose.latest()` clamped
-to the Safe_Range, and neither updates while paused.
+- **centring**: camera play collects raw samples and adopts the rest pose after 1.2 s
+  of stillness, or carries on uncentred after 9 s, with a reminder at 4.5 s. Mouse
+  and keys skip straight on after 1.2 s.
+- **calibrating**: one step per used side. A step ends after 8 s, or after at least
+  1.5 s once the prescribed angle (minus 1 degree) has been held for 0.6 s. With
+  mouse and keys, `guide(angles)` makes the virtual head demonstrate each step and
+  ignores input until calibration ends.
+- After calibration, `rangeFitsRecipe` decides between `calibration-retry` and play.
+- **asking**: sets targets, draws answers, reads the prompt, updates the dwell ring
+  (a fill older than 160 ms reads as 0) and the whisper level.
+- **reacting**: counts a rep for the answer's movement, marks right or wrong, plays
+  the slot, speaks the reaction, and holds for 2.6 s.
+- **resting**: waits until the head has been near neutral (under 6 degrees per axis)
+  for 0.7 s.
+- **Pause**: phase deadlines slide while paused, and the planchette, parallax and
+  readout freeze. Engine events drive pause and resume.
+- **Recording**: from the first question on, every frame folds the clamped angle into
+  `SessionRecorder`.
 
-Dwell ring: `dwell-progress` events carry a fill; if no event arrived for 160 ms the
-ring shows 0 (the engine emits nothing when the head leaves the zone).
+`GameView` gains `setParallax(head)` and `setHud(model)`. `SessionSummary` carries the
+final `HudModel`.
 
-### session-record.ts and session-store-idb.ts
+### hud.ts
 
-```ts
-interface SessionRecord { gameId; title; date /* ISO */; reps; maxAngles: {yaw:{negative,positive}, pitch:{...}, roll:{...}};
-  prescribedReps; answers: {questionId; optionId; correct}[] }
-class SessionRecorder { sample(angles, range); rep(); answer(...); toRecord(date) }
-interface SessionStore { save(r); list(gameId?) }
-```
+`hudModel(input)` gives one row per used axis: `current` (signed degrees, clamped),
+`currentText` ("15° left"), `targets` per side from the active targets, `best` per
+side, `edge` per side from the Safe_Range, `prescribedAngle`, and `reps` against
+`prescribedReps`. The view draws each row as a big current angle, a gauge and three
+facts (target, best tonight, reps).
 
-`maxAngles` holds magnitudes in degrees, rounded to 0.1. IndexedDB database
-`ouija-sessions`, object store `sessions` with an auto-increment key. A failed save
-returns the error to the session, which shows a note and keeps the summary.
+### scene.ts
 
-### chart.ts
+`parseScene(json, url)` accepts the format written by `cut_scene.py`:
+`{ aspect, base: {file,…}, pieces: [{ id, role, z, file, litFile?, x, y, w, h }] }`,
+with boxes in percent of the master image. File names must be plain image names in
+the scene folder. It requires a planchette and all four answer spots. Each role has
+a parallax depth: apparition −0.7, board plane 0, candle +0.55, unknown roles +0.2.
+`fallbackScene(images)` builds the same structure from the current board, planchette
+and ghost images, with CSS-drawn plaques and candles.
+`parallaxShift(depth, head) = (−depth·1.6%·x, −depth·1.6%·0.6·y)`.
 
-`chartModel(records)` picks the last 12 records and returns bars (reps) and points
-(largest angle). `renderChartSvg(model)` returns an SVG string with escaped text.
-The UI wraps it with the label "Progress indicator, not a clinical measurement".
+The player looks for `scene/scene.json`. Dev serves it from
+`skeleton/assets/seance-scene-layers/`, the build copies it, and both answer `null`
+when there is no cut set yet. A game that sets its own `board` or `planchette`
+image keeps the fallback scene.
 
-### sounds.ts
+### session-record.ts, session-store-idb.ts, chart.ts
 
-`WebAudioSounds` loads each slot's file (or builds a synthesized buffer) into an
-`AudioBuffer`. Whisper is a looped source through a gain node, set with
-`setTargetAtTime` (about 0.3 s time constant) and a 0.3 maximum. One-shots use a short
-attack and release. Lines play from their file with `Audio`, or through
-`speechSynthesis` (rate 0.9, pitch 1.15, recipe language). Nothing starts before
-`unlock()`, which the start button calls.
+`SessionRecord` holds `date`, `reps`, `prescribedReps`, `maxAngles` (magnitudes per
+direction, 0.1-degree resolution, from clamped angles), `answers` (with the
+movement used) and `movements` (prescription plus reps done). IndexedDB database
+`ouija-sessions`, object store `sessions`. The chart shows the last 12 sessions:
+bars for reps and a line for the largest angle, labelled "Progress indicator, not a
+clinical measurement".
 
-### input-pose-source.ts
+### sounds.ts and synth.ts
 
-Mouse position maps to angles (screen edge = 40 degrees yaw, 30 pitch). Arrow keys move
-the target at 40 degrees per second, Q and E tilt. The virtual head follows its target
-at no more than 45 degrees per second (`stepToward`), well under the engine's 120
-degrees per second ceiling.
+Slots load from the recipe's files and fall back to synthesized buffers (peak 0.4 or
+lower, with faded edges). The whisper is a looped source whose gain follows
+`setTargetAtTime` with a 0.35 s time constant, up to 0.6. One-shots fade in over
+40 ms. A line plays its file, falls back to `speechSynthesis` if the file will not
+play, and shows text only if speech is unavailable. Nothing starts before `unlock()`,
+which runs on the start-button click.
 
 ### Player shell
 
-`view.ts` builds the DOM (`BoardView`), `styles.css` holds the look. `main.ts` shows the
-start panel (cover art, disclaimer, game choice, camera or mouse, "My progress"), creates
-the engine and `GameSession`, and runs `requestAnimationFrame`. `?game=<id>` selects a game
-(default `demo`). `vite.config.ts` serves `apps/<name>/` at `/games/<name>/`, writes
-`/games/index.json`, serves the wasm at `/mediapipe/wasm/`, and copies all of it into
-`dist/`.
+`main.ts` loads the game (`?game=<id>`, default `demo`), the scene and the art.
+It shows the start panel with the cover art, disclaimer, conservative choices,
+camera or mouse/keys, "My progress" and other games. Then it wires the engine
+(camera through `CenteredPoseSource`, or `InputPoseSource`), sounds, the IndexedDB
+store and the view into a `GameSession` run by `requestAnimationFrame`. Escape
+toggles the pause. A denied camera offers mouse and keys in place.
+
+The view lays the screen out as a grid: the question and the controls on top, the
+scene stage at its aspect ratio, the readout beside the stage on wide screens
+(below it otherwise), the apparition's voice line, and the permanent note. The
+left and right answer labels sit outside the board beside their spots, the top
+label right of its spot and the bottom label left of its spot, so labels cannot meet
+in the middle.
+
+## Engine fixes (head-motion-fixes.patch)
+
+Both defects came from playing the first look and are confirmed by tests that fail
+on the unpatched module (`engine-guards.test.ts`):
+
+1. **Mirrored yaw and roll.** In the unmirrored camera image, landmark 33 is the
+   player's right eye, on the image's left. The adapter computed yaw and roll in
+   image space and used them with the wrong sign. The fix negates both, and the
+   adapter's fixture test now names the landmarks correctly.
+2. **Constant slow-down pause.** The engine ticks at 30 Hz, independent of camera
+   frames, so the same sample often arrives twice. The one-euro filter saw `dt = 0`
+   and reset to the raw value, which made the smoothed angle jump. With a few degrees
+   of landmark noise, that read as a speed of hundreds of degrees per second. The
+   fix: a repeated or older sample returns the previous output.
 
 ## Correctness properties
 
-1. **Recipe round trip**: for every valid recipe `r`, `parse(serialize(r))` equals `r`
-   and `serialize(parse(serialize(r))) === serialize(r)`.
-2. **No missing asset**: `loadGame` succeeds iff `collectAssetRefs(recipe)` is a subset of
-   the files; on failure `missing` equals the set difference.
-3. **Targets inside range**: for every range and movement, a placed target is inside the
-   range, at most `0.8 * edge`, and the zone never contains neutral.
-4. **Max angle**: the recorded max per direction equals the largest clamped magnitude and is
-   at most the range edge.
-5. **Input speed**: one `stepToward` never moves more than the step; `InputPoseSource.step`
-   moves at most `45 * dt` degrees per axis.
-6. **Unsafe paths rejected**: any path with `..`, a leading `/`, a backslash or a scheme fails
-   validation.
-7. **Session integration (example based)**: with a scripted pose source the session calibrates,
-   asks, selects after the dwell, rests, finishes, and saves one record; a jerk pauses and no
-   answer is selected while paused.
+1. **Recipe round trip**: for every valid recipe `r`, `parse(serialize(r))` equals
+   `r`, and serializing again gives the same text.
+2. **No missing asset**: `loadGame` succeeds iff `collectAssetRefs(recipe)` is a subset
+   of the files; on failure, `missing` is exactly the difference.
+3. **Targets inside range**: every placed target is inside the range, at most 0.8 of
+   the edge and the prescribed angle, at least 8 degrees, equal to the engine's
+   placement, with a zone that excludes neutral and stays within the range.
+4. **Planchette on target**: at each placed target, `anglesToBoard` with that
+   question's anchors gives exactly an answer spot.
+5. **Max angle**: the recorded max per direction equals the largest clamped magnitude,
+   and never exceeds the range edge.
+6. **Input speed**: the virtual head never moves faster than 45 degrees per second,
+   under the engine's 120 degrees per second ceiling.
+7. **Unsafe paths rejected**: any path with `..`, a leading `/`, a backslash or a
+   scheme fails validation.
+8. **Engine guards**: gentle movement with up to 3.5 degrees of noise never pauses, a
+   snap does, and a turn to the player's right is positive yaw.
+9. **Session (example based)**: mouse and keys complete the warm-up without input and
+   finish all questions; a camera rest pose off by 8 degrees is centred; a jerk
+   pauses, selects nothing while paused, and resumes on the same question; a too-small
+   range offers the warm-up again; a manual pause holds until Resume.
 
 ## Error handling
 
 | Situation | Behaviour |
 |---|---|
-| `recipe.json` missing or invalid | Load error panel with the problems and "pick a game again" |
-| Referenced file missing | Load error panel listing each path |
-| Camera denied | Engine pauses with `no-camera`; ghost says to allow the camera or use mouse or keys |
-| Face lost | Engine pauses; ghost asks to sit facing the screen; resumes by itself |
-| Calibrated side under 12 degrees | Ghost explains; "Try the warm-up again" |
-| IndexedDB unavailable | Note "progress could not be saved"; summary still shown |
+| `recipe.json` missing or invalid | Load-error panel with the problems and "Choose another game" or "Reload" |
+| Referenced file missing | Load-error panel listing the paths |
+| Camera denied | Engine pauses with `no-camera`; the panel offers "Mouse or arrow keys" |
+| Face lost | Engine pauses; "The board has lost sight of you…"; resumes by itself |
+| No steady rest pose | Reminder at 4.5 s; continues uncentred at 9 s |
+| Range too small for the recipe | "The board needs a little more room…"; "Warm up again" |
+| `scene.json` absent or invalid | Fallback scene (a warning in the console if invalid) |
+| IndexedDB unavailable | Summary still shown, with a note that progress could not be saved |
 | Speech synthesis unavailable | Text only |
 
 ## Testing
 
-Vitest with fast-check, no network, no browser: recipe (unit and properties), game-folder
-(properties with a memory source), layout (properties), session-record, chart, input source,
-sounds' pure helpers, and the session integration test. A test reads the demo folder from
-disk and checks it validates and has all files.
+Vitest with fast-check, with no network and no browser:
+
+- recipe: unit tests and properties
+- game-folder: properties with a memory source
+- layout: properties
+- session-record, chart
+- input source
+- synth
+- engine guards
+- session integration
+
+The demo folder is read from disk in the session test. Browser checks (not part of
+the suite) drive Chrome with Playwright through mouse play at two viewport sizes, a
+fake camera with no face, and a denied camera.
