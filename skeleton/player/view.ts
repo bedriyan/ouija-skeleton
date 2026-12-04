@@ -1,32 +1,29 @@
 /**
  * BoardView: the DOM of the player. It only draws.
  *
- * A quiet dark page with the village diorama in the middle (a stack of cut
- * layers from scene.json, moved as one rigid object for parallax), a rounded
- * bottom sheet with the question and its answers, a readout card with the
- * angles, and the permanent note. When the planchette nears an answer, that
- * answer and its landmark light up in amber and the rest dims a little.
+ * Two moods:
+ *  - Onboarding: an empty dark screen with one large centred line at a time
+ *    (fading in), sometimes one button, and a small text link.
+ *  - Game: the village fills the screen like a board you are sitting at.
+ *    Text lives at the edges: the question as one line along the top, each
+ *    answer as a label on its landmark, a small dotted head in one corner
+ *    with one quiet stat, and the note in another corner.
  *
- * Positions arrive in board units derived from head angles in degrees; the
- * percent and pixel math here is a rendering detail. All words and numbers
- * are real text, never part of an image.
+ * When the planchette nears an answer, that answer and its landmark light up
+ * in amber and the rest dims a little. Positions arrive in board units derived
+ * from head angles in degrees; the percent and pixel math here is a rendering
+ * detail. All words and numbers are real text, never part of an image.
  */
 
 import type { OrbState } from "thinking-orbs/engine";
+import type { HeadAngles, SafeRange } from "../src/angles.js";
+import { HeadAvatar } from "../src/avatar/head-avatar.js";
 import { CHART_LABEL, chartModel, renderSeriesSvg } from "../src/runtime/chart.js";
-import type { Act, AnswerSpec, AnswerState, GameView, Mood, PauseInfo, SessionSummary, Waiting } from "../src/runtime/game-session.js";
+import type { Act, AnswerSpec, AnswerState, GameView, Hint, Mood, PauseInfo, SessionSummary, Waiting } from "../src/runtime/game-session.js";
+import { LINES } from "../src/runtime/ghost-lines.js";
 import type { HudModel, HudRow } from "../src/runtime/hud.js";
 import type { BoardPoint } from "../src/runtime/layout.js";
-import {
-  centre,
-  imagesFor,
-  lightingFor,
-  planchettePosition,
-  sceneParallax,
-  type Scene,
-  type SceneLayer,
-  type SpotSide,
-} from "../src/runtime/scene.js";
+import { imagesFor, lightingFor, planchettePosition, sceneParallax, type Scene, type SceneLayer, type SpotSide } from "../src/runtime/scene.js";
 import type { SessionRecord } from "../src/runtime/session-record.js";
 import { ThinkingOrbCanvas } from "./orb.js";
 
@@ -42,24 +39,24 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const reducedMotion = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const WAITING: Readonly<Record<Waiting, { orb: OrbState; label: string }>> = {
-  camera: { orb: "searching", label: "Waking the camera" },
-  warmup: { orb: "listening", label: "Learning your range" },
-  next: { orb: "breathing", label: "Next question shortly" },
-};
+const ORB_FOR: Readonly<Record<Waiting, OrbState>> = { camera: "searching", warmup: "listening", next: "breathing" };
 
-/** Order of the answer cards in the sheet: as they sit around the board. */
-const SIDE_ORDER: readonly SpotSide[] = ["left", "top", "bottom", "right"];
+export interface IntroOptions {
+  readonly button?: { readonly label: string; readonly onClick: () => void };
+  readonly links?: ReadonlyArray<{ readonly label: string; readonly onClick: () => void }>;
+  /** Small print under everything (the disclaimer on the first screens). */
+  readonly foot?: string;
+  readonly orb?: OrbState | null;
+}
 
 interface Spot {
   readonly layer: SceneLayer;
   readonly node: HTMLElement;
-  readonly pin: HTMLElement | null;
 }
 
 interface Answer {
   readonly spec: AnswerSpec;
-  readonly card: HTMLButtonElement;
+  readonly pin: HTMLButtonElement;
   readonly spot: SpotSide | null;
 }
 
@@ -70,25 +67,28 @@ export class BoardView implements GameView {
   onSound: () => void = () => undefined;
 
   private readonly app: HTMLElement;
-  private readonly backdrop: HTMLElement;
   private readonly stageWrap: HTMLElement;
   private readonly stage: HTMLElement;
   private readonly diorama: HTMLElement;
-  /** The surface the planchette moves in: the stage (cut set) or the board plane (fallback). */
   private readonly floor: HTMLElement;
   private readonly planchette: HTMLElement;
   private readonly ringFill: SVGCircleElement;
+  private readonly pins: HTMLElement;
+  private readonly qline: HTMLElement;
   private readonly kicker: HTMLElement;
   private readonly qText: HTMLElement;
-  private readonly qSub: HTMLElement;
-  private readonly stepBar: HTMLElement;
-  private readonly stepFill: HTMLElement;
-  private readonly answersRow: HTMLElement;
-  private readonly caption: HTMLElement;
-  private readonly waitBox: HTMLElement;
-  private readonly waitLabel: HTMLElement;
+  private readonly nextOrbSlot: HTMLElement;
+  private readonly intro: HTMLElement;
+  private readonly introOrbSlot: HTMLElement;
+  private readonly introLine: HTMLElement;
+  private readonly introActions: HTMLElement;
+  private readonly introFoot: HTMLElement;
+  private readonly hintEl: HTMLElement;
+  private readonly softPause: HTMLElement;
+  private readonly live: HTMLElement;
+  private readonly stat: HTMLElement;
+  private readonly avatar: HeadAvatar;
   private readonly orb: ThinkingOrbCanvas;
-  private readonly ledger: HTMLElement;
   private readonly soundBtn: HTMLButtonElement;
   private readonly pauseBtn: HTMLButtonElement;
   private readonly overlay: HTMLElement;
@@ -97,10 +97,9 @@ export class BoardView implements GameView {
   private answers = new Map<string, Answer>();
   private activeId: string | null = null;
   private focusId: string | null = null;
-  private panelKind: "pause" | "other" | null = null;
-  private hudKey = "";
-  private hudRows = new Map<string, { now: HTMLElement; target: HTMLElement; best: HTMLElement; reps: HTMLElement; gauge: SVGSVGElement }>();
-  private stageHeading: HTMLElement | null = null;
+  private act: Act = "warmup";
+  private panelKind: "pause" | "soft" | "other" | null = null;
+  private avatarRange: SafeRange | null = null;
 
   constructor(
     root: HTMLElement,
@@ -112,25 +111,13 @@ export class BoardView implements GameView {
     this.app.dataset["variant"] = variant;
     this.app.dataset["scene"] = scene.kind;
     this.app.style.setProperty("--aspect", String(scene.aspect));
+    this.app.append(el("div", "backdrop"));
 
-    this.backdrop = el("div", "backdrop");
-    this.app.append(this.backdrop);
-
-    // ---- top bar ----
-    const top = el("header", "top");
-    const controls = el("nav", "controls");
-    controls.setAttribute("aria-label", "Game controls");
-    this.pauseBtn = this.button("Pause", false, () => this.onPause());
-    this.soundBtn = this.button("Sound on", false, () => this.onSound());
-    controls.append(this.pauseBtn, this.soundBtn, this.button("Quit", false, () => this.onLeave()));
-    top.append(el("p", "brand", "Spirit Board"), controls);
-
-    // ---- stage: the diorama ----
+    // ---- the scene, full screen ----
     this.stageWrap = el("main", "stage-wrap");
     this.stage = el("div", "stage");
     this.diorama = el("div", "diorama");
     this.stage.append(this.diorama);
-
     this.planchette = el("div", "planchette");
     this.planchette.setAttribute("aria-hidden", "true");
     const svg = document.createElementNS(SVG_NS, "svg");
@@ -147,54 +134,59 @@ export class BoardView implements GameView {
     this.ringFill.setAttribute("r", "46");
     svg.append(this.ringFill);
     this.planchette.append(el("i", "pl-glow"), svg);
-
-    if (scene.kind === "cut") {
-      this.buildCutScene();
-      this.floor = this.diorama;
-    } else {
-      this.floor = this.buildFlatBoard();
-    }
+    this.floor = scene.kind === "cut" ? this.buildCutScene() : this.buildFlatBoard();
     this.floor.append(this.planchette);
     this.stageWrap.append(this.stage);
+    this.pins = el("div", "pins");
 
-    // ---- the readout card ----
-    this.ledger = el("aside", "ledger card");
-    this.ledger.setAttribute("aria-label", "Your movement, in degrees");
-
-    // ---- bottom sheet: question, answers, the ghost's line ----
-    const sheet = el("section", "sheet");
-    sheet.setAttribute("aria-live", "polite");
-    this.kicker = el("p", "kicker");
+    // ---- edges of the game screen ----
+    this.qline = el("header", "qline");
+    this.qline.setAttribute("aria-live", "polite");
+    this.kicker = el("span", "kicker");
     this.qText = el("h2", "q-text");
-    this.qSub = el("p", "q-sub");
-    this.stepBar = el("div", "step-bar");
-    this.stepFill = el("i");
-    this.stepBar.append(this.stepFill);
-    this.answersRow = el("div", "answers");
-    const voice = el("div", "voice");
-    this.orb = new ThinkingOrbCanvas();
-    this.waitBox = el("div", "wait");
-    this.waitLabel = el("span", "wait-label");
-    this.waitBox.append(this.orb.canvas, this.waitLabel);
-    this.waitBox.hidden = true;
-    this.caption = el("p", "caption");
-    this.caption.setAttribute("role", "status");
-    voice.append(this.waitBox, this.caption);
-    sheet.append(this.kicker, this.qText, this.qSub, this.stepBar, this.answersRow, voice);
+    this.nextOrbSlot = el("span", "next-orb");
+    this.qline.append(this.kicker, this.qText, this.nextOrbSlot);
 
+    const controls = el("nav", "controls");
+    controls.setAttribute("aria-label", "Game controls");
+    this.pauseBtn = this.button("Pause", false, () => this.onPause());
+    this.soundBtn = this.button("Sound on", false, () => this.onSound());
+    controls.append(this.pauseBtn, this.soundBtn, this.button("Quit", false, () => this.onLeave()));
+
+    const corner = el("aside", "corner-head");
+    corner.setAttribute("aria-label", "Your head position");
+    this.avatar = new HeadAvatar(corner, { size: 160 });
+    this.stat = el("p", "stat");
+    corner.append(this.stat);
+
+    this.hintEl = el("p", "hint");
+    this.hintEl.setAttribute("aria-live", "polite");
+    this.softPause = el("p", "soft-pause");
+    this.softPause.setAttribute("role", "status");
+    this.live = el("p", "sr-only");
+    this.live.setAttribute("aria-live", "polite");
     const note = el("p", "note", "Not a substitute for your physiotherapist.");
+
+    // ---- onboarding ----
+    this.intro = el("section", "intro");
+    this.introOrbSlot = el("div", "intro-orb");
+    this.introLine = el("h1", "intro-line");
+    this.introActions = el("div", "intro-actions");
+    this.introFoot = el("p", "intro-foot");
+    this.intro.append(this.introOrbSlot, this.introLine, this.introActions, this.introFoot);
+    this.orb = new ThinkingOrbCanvas();
 
     this.overlay = el("div", "overlay");
     this.overlay.hidden = true;
     this.overlayBody = el("div", "panel card");
     this.overlay.append(this.overlayBody);
 
-    this.app.append(top, this.stageWrap, this.ledger, sheet, note, this.overlay);
+    this.app.append(this.stageWrap, this.pins, this.qline, corner, this.hintEl, this.softPause, this.intro, controls, note, this.live, this.overlay);
     root.append(this.app);
 
-    this.setStepProgress(null);
     this.setAct("warmup");
-    new ResizeObserver(() => this.fit()).observe(this.stageWrap);
+    new ResizeObserver(() => this.fit()).observe(this.app);
+    this.avatar.start();
     this.fit();
   }
 
@@ -225,7 +217,7 @@ export class BoardView implements GameView {
     node.style.height = `${b.h}%`;
   }
 
-  private buildCutScene(): void {
+  private buildCutScene(): HTMLElement {
     const base = el("div", "layer base");
     base.append(...this.lightImgs(this.scene.base, "src", "img"));
     this.diorama.append(base);
@@ -238,16 +230,9 @@ export class BoardView implements GameView {
       node.append(...this.lightImgs(layer, "litSrc", "img lit"));
       this.diorama.append(node);
       const side = layer.role.startsWith("answer-") ? (layer.role.slice(7) as SpotSide) : null;
-      if (side) {
-        const pin = el("span", "pin");
-        const c = centre(layer);
-        pin.style.left = `${c.x}%`;
-        pin.style.top = `${Math.min(94, layer.y + layer.h + 1)}%`;
-        pin.hidden = true;
-        this.diorama.append(pin);
-        this.spots.set(side, { layer, node, pin });
-      }
+      if (side) this.spots.set(side, { layer, node });
     }
+    return this.diorama;
   }
 
   /** Fallback: the bundled board image laid down in isometric view, with drawn plaques. */
@@ -258,73 +243,182 @@ export class BoardView implements GameView {
       const node = el("div", "layer piece plaque");
       this.place(node, layer);
       plane.append(node);
-      this.spots.set(side, { layer, node, pin: null });
+      this.spots.set(side, { layer, node });
     }
     this.diorama.append(plane);
     return plane;
   }
 
-  /** Fit the stage inside its cell at the scene's aspect ratio. */
+  /**
+   * Fill the screen with the scene (cover), but never crop a landmark: if the
+   * landmarks would not fit, zoom out just enough. The board centre sits in
+   * the middle of the screen when it can.
+   */
   private fit(): void {
-    const W = this.stageWrap.clientWidth;
-    const H = this.stageWrap.clientHeight;
+    const W = this.app.clientWidth;
+    const H = this.app.clientHeight;
     if (W === 0 || H === 0) return;
     const a = this.scene.aspect;
-    const w = Math.min(W, H * a);
+    const top = H * 0.06;
+    const bottom = H * 0.02;
+    const mx = W * 0.02;
+    let w: number;
+    let bb = { x0: 0.3, x1: 0.7, y0: 0.3, y1: 0.7 };
+    if (this.scene.kind === "cut") {
+      // What must stay on screen: the board, and the body of each landmark
+      // (where its label sits). The top of a tall tower may go off the edge.
+      const spots = [...this.spots.values()].map((s) => s.layer);
+      const b0 = this.scene.board;
+      const xs0 = [...spots.map((b) => b.x + 0.1 * b.w), ...(b0 ? [b0.x] : [])];
+      const xs1 = [...spots.map((b) => b.x + 0.9 * b.w), ...(b0 ? [b0.x + b0.w] : [])];
+      const ys0 = [...spots.map((b) => b.y + 0.35 * b.h), ...(b0 ? [b0.y] : [])];
+      const ys1 = [...spots.map((b) => b.y + 0.9 * b.h), ...(b0 ? [b0.y + b0.h] : [])];
+      bb = { x0: Math.min(...xs0) / 100, x1: Math.max(...xs1) / 100, y0: Math.min(...ys0) / 100, y1: Math.max(...ys1) / 100 };
+      const cover = Math.max(W, H * a);
+      const fitW = (W - 2 * mx) / (bb.x1 - bb.x0);
+      const fitH = ((H - top - bottom) / (bb.y1 - bb.y0)) * a;
+      w = Math.min(cover, fitW, fitH);
+    } else {
+      w = Math.min(W * 0.92, (H - top - bottom) * a * 0.92);
+    }
+    const h = w / a;
+    const centre = this.scene.board ? { x: (this.scene.board.x + this.scene.board.w / 2) / 100, y: (this.scene.board.y + this.scene.board.h / 2) / 100 } : { x: 0.5, y: 0.5 };
+    const clamp = (v: number, lo: number, hi: number): number => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
+    let left = W / 2 - centre.x * w;
+    let topPx = top + (H - top - bottom) / 2 - centre.y * h;
+    // Cover the screen where possible, then make sure every landmark is visible.
+    if (w >= W) left = clamp(left, W - w, 0);
+    if (h >= H) topPx = clamp(topPx, H - h, 0);
+    left = clamp(left, mx - bb.x0 * w, W - mx - bb.x1 * w);
+    topPx = clamp(topPx, top - bb.y0 * h, H - bottom - bb.y1 * h);
     this.stage.style.width = `${w}px`;
-    this.stage.style.height = `${w / a}px`;
+    this.stage.style.height = `${h}px`;
+    this.stage.style.left = `${left}px`;
+    this.stage.style.top = `${topPx}px`;
+    this.placePins();
+  }
+
+  /** Each answer's label sits on its landmark (its lower body), kept on screen. */
+  private placePins(): void {
+    if (this.answers.size === 0) return;
+    const W = this.app.clientWidth;
+    const H = this.app.clientHeight;
+    const appBox = this.app.getBoundingClientRect();
+    for (const a of this.answers.values()) {
+      const s = a.spot ? this.spots.get(a.spot) : undefined;
+      let x: number;
+      let y: number;
+      if (s) {
+        const r = s.node.getBoundingClientRect();
+        x = r.left - appBox.left + r.width / 2;
+        y = r.top - appBox.top + r.height * (this.scene.kind === "cut" ? 0.66 : 0.5);
+      } else {
+        // An answer between spots (a tilt): next to the board centre in that direction.
+        const p = planchettePosition(this.scene, a.spec.point);
+        const sr = this.stage.getBoundingClientRect();
+        x = sr.left - appBox.left + (p.x / 100) * sr.width;
+        y = sr.top - appBox.top + (p.y / 100) * sr.height;
+      }
+      const bw = a.pin.offsetWidth;
+      const bh = a.pin.offsetHeight;
+      const px = Math.min(Math.max(8, x - bw / 2), W - bw - 8);
+      const py = Math.min(Math.max(H * 0.1, y - bh / 2), H - bh - 12);
+      a.pin.style.transform = `translate(${Math.round(px)}px, ${Math.round(py)}px)`;
+    }
+  }
+
+  // ---- onboarding ----
+
+  /** One line at a time on an empty screen, fading in, with at most one button. */
+  showIntro(text: string, opts: IntroOptions = {}): void {
+    this.app.dataset["act"] = "warmup";
+    this.act = "warmup";
+    if (this.introLine.textContent !== text) {
+      this.introLine.classList.remove("in");
+      this.introLine.textContent = text;
+      void this.introLine.offsetWidth;
+      this.introLine.classList.add("in");
+    }
+    this.live.textContent = text;
+    this.introActions.innerHTML = "";
+    if (opts.button) {
+      const b = this.button(opts.button.label, true, opts.button.onClick);
+      b.classList.add("big");
+      this.introActions.append(b);
+    }
+    if (opts.links && opts.links.length > 0) {
+      const row = el("p", "links");
+      for (const l of opts.links) {
+        const a = el("button", "link", l.label);
+        a.type = "button";
+        a.addEventListener("click", l.onClick);
+        row.append(a);
+      }
+      this.introActions.append(row);
+    }
+    this.introFoot.textContent = opts.foot ?? "";
+    if (opts.orb !== undefined) this.showOrb(opts.orb, this.introOrbSlot);
+    this.introActions.querySelector<HTMLElement>("button")?.focus();
+  }
+
+  private showOrb(state: OrbState | null, slot: HTMLElement): void {
+    if (state === null) {
+      this.orb.show(null);
+      this.orb.canvas.remove();
+      return;
+    }
+    if (this.orb.canvas.parentElement !== slot) slot.append(this.orb.canvas);
+    this.orb.show(state);
   }
 
   // ---- GameView ----
 
   setQuestion(opts: { kicker?: string; text: string; sub?: string }): void {
+    if (this.act === "warmup") {
+      this.showIntro(opts.text, { orb: undefined });
+      return;
+    }
     this.kicker.textContent = opts.kicker ?? "";
     this.kicker.hidden = !opts.kicker;
-    this.qText.textContent = opts.text;
-    this.qSub.textContent = opts.sub ?? "";
-    this.qSub.hidden = !opts.sub;
+    if (this.qText.textContent !== opts.text) {
+      this.qText.classList.remove("in");
+      this.qText.textContent = opts.text;
+      void this.qText.offsetWidth;
+      this.qText.classList.add("in");
+    }
   }
 
-  setStepProgress(frac: number | null): void {
-    this.stepBar.hidden = frac === null;
-    if (frac !== null) this.stepFill.style.width = `${Math.round(Math.min(1, Math.max(0, frac)) * 100)}%`;
+  setStepProgress(): void {
+    // Deliberately nothing: the onboarding shows one line and nothing else.
+  }
+
+  showReady(text: string, onStart: () => void): void {
+    this.showIntro(text, { button: { label: "Start", onClick: onStart }, orb: null });
   }
 
   setAnswers(list: readonly AnswerSpec[]): void {
-    this.answersRow.innerHTML = "";
+    this.pins.innerHTML = "";
     this.answers = new Map();
     this.activeId = null;
     this.focusId = null;
     for (const s of this.spots.values()) {
       s.node.classList.remove("in-use", "focus", "right", "wrong");
       s.node.style.removeProperty("--lit");
-      if (s.pin) s.pin.hidden = true;
     }
-    const rank = (a: AnswerSpec): number => {
-      const side = spotFor(a.point);
-      return side ? SIDE_ORDER.indexOf(side) : SIDE_ORDER.length;
-    };
-    for (const spec of [...list].sort((a, b) => rank(a) - rank(b))) {
-      const card = el("button", "answer");
-      card.type = "button";
-      if (spec.cue) card.append(el("span", "cue", spec.cue));
-      card.append(el("span", "text", spec.text));
-      card.addEventListener("click", () => this.onAnswerClick(spec.id));
-      this.answersRow.append(card);
+    for (const spec of list) {
+      const pin = el("button", "pin");
+      pin.type = "button";
+      if (spec.cue) pin.append(el("span", "cue", spec.cue));
+      pin.append(el("span", "text", spec.text));
+      pin.addEventListener("click", () => this.onAnswerClick(spec.id));
+      this.pins.append(pin);
       const spot = spotFor(spec.point);
-      const s = spot ? this.spots.get(spot) : undefined;
-      if (s) {
-        s.node.classList.add("in-use");
-        if (s.pin) {
-          s.pin.textContent = spec.text;
-          s.pin.hidden = false;
-        }
-      }
-      this.answers.set(spec.id, { spec, card, spot });
+      if (spot) this.spots.get(spot)?.node.classList.add("in-use");
+      this.answers.set(spec.id, { spec, pin, spot });
     }
-    this.answersRow.dataset["count"] = String(list.length);
-    this.answersRow.hidden = list.length === 0;
     this.applyFocus(0);
+    this.placePins();
+    requestAnimationFrame(() => this.placePins());
   }
 
   markAnswer(id: string, state: AnswerState): void {
@@ -333,11 +427,11 @@ export class BoardView implements GameView {
     if (state === "active") this.activeId = id;
     else if (this.activeId === id) {
       this.activeId = null;
-      a.card.style.setProperty("--dwell", "0");
+      a.pin.style.setProperty("--dwell", "0");
     }
-    a.card.classList.toggle("dwelling", state === "active");
-    a.card.classList.toggle("right", state === "right");
-    a.card.classList.toggle("wrong", state === "wrong");
+    a.pin.classList.toggle("dwelling", state === "active");
+    a.pin.classList.toggle("right", state === "right");
+    a.pin.classList.toggle("wrong", state === "wrong");
     const s = a.spot ? this.spots.get(a.spot) : undefined;
     s?.node.classList.toggle("right", state === "right");
     s?.node.classList.toggle("wrong", state === "wrong");
@@ -358,18 +452,18 @@ export class BoardView implements GameView {
   }
 
   setParallax(head: BoardPoint): void {
-    if (reducedMotion()) return;
+    if (reducedMotion() || this.act === "warmup") return;
     const p = sceneParallax(head);
     const f = (v: number): string => (Math.round(v * 100) / 100 + 0).toFixed(2);
     this.diorama.style.transform = `translate(${f(p.diorama.x)}%, ${f(p.diorama.y)}%) rotateX(${f(p.diorama.rotX)}deg) rotateY(${f(p.diorama.rotY)}deg)`;
-    this.backdrop.style.transform = `translate(${f(p.backdrop.x)}%, ${f(p.backdrop.y)}%)`;
+    if (this.answers.size > 0) this.placePins();
   }
 
   setDwell(fill: number): void {
     const v = Math.min(1, Math.max(0, fill));
     this.ringFill.style.strokeDashoffset = String(289 * (1 - v));
     const a = this.activeId ? this.answers.get(this.activeId) : undefined;
-    a?.card.style.setProperty("--dwell", v.toFixed(3));
+    a?.pin.style.setProperty("--dwell", v.toFixed(3));
   }
 
   setFocus(id: string | null, level: number): void {
@@ -385,10 +479,9 @@ export class BoardView implements GameView {
   private lightUp(id: string, on: boolean): void {
     const a = this.answers.get(id);
     if (!a) return;
-    a.card.classList.toggle("focus", on);
+    a.pin.classList.toggle("focus", on);
     const s = a.spot ? this.spots.get(a.spot) : undefined;
     s?.node.classList.toggle("focus", on);
-    s?.pin?.classList.toggle("focus", on);
   }
 
   private applyFocus(level: number): void {
@@ -396,55 +489,71 @@ export class BoardView implements GameView {
     this.app.style.setProperty("--focus", v);
     this.app.classList.toggle("has-focus", level > 0);
     const a = this.focusId ? this.answers.get(this.focusId) : undefined;
-    a?.card.style.setProperty("--lit", v);
+    a?.pin.style.setProperty("--lit", v);
     const s = a?.spot ? this.spots.get(a.spot) : undefined;
     s?.node.style.setProperty("--lit", v);
   }
 
   setWaiting(waiting: Waiting | null): void {
     if (waiting === null) {
-      this.waitBox.hidden = true;
-      this.orb.show(null);
+      this.showOrb(null, this.introOrbSlot);
       return;
     }
-    const w = WAITING[waiting];
-    this.waitLabel.textContent = w.label;
-    this.waitBox.hidden = false;
-    this.orb.show(w.orb);
+    this.showOrb(ORB_FOR[waiting], waiting === "next" ? this.nextOrbSlot : this.introOrbSlot);
   }
 
   setAct(act: Act): void {
+    this.act = act;
     const light = lightingFor(this.scene, act);
-    if (light) this.diorama.dataset["light"] = light;
+    if (light) {
+      this.diorama.dataset["light"] = light;
+      this.app.dataset["light"] = light;
+    }
     this.app.dataset["act"] = act;
+    if (act !== "warmup") this.fit();
   }
 
-  say(text: string, mood: Mood = "calm"): void {
-    this.caption.textContent = text;
-    this.caption.style.visibility = text ? "visible" : "hidden";
-    this.app.dataset["mood"] = mood;
+  say(text: string): void {
+    this.live.textContent = text;
   }
 
   setHud(model: HudModel): void {
-    const key = model.rows.map((r) => r.movementId).join("|");
-    if (key !== this.hudKey) this.buildLedger(model);
-    if (this.stageHeading) setText(this.stageHeading, model.stage);
-    for (const r of model.rows) {
-      const n = this.hudRows.get(r.movementId);
-      if (!n) continue;
-      setText(n.now, r.currentText);
-      setText(n.target, r.targetText);
-      setText(n.best, r.bestText);
-      setText(n.reps, `${r.reps} / ${r.prescribedReps}`);
-      drawGauge(n.gauge, r);
+    const done = model.rows.reduce((n, r) => n + r.reps, 0);
+    const plan = model.rows.reduce((n, r) => n + r.prescribedReps, 0);
+    setText(this.stat, plan > 0 ? `${done} of ${plan} reps` : "");
+  }
+
+  setHead(angles: HeadAngles | null, range: SafeRange | null): void {
+    if (range !== this.avatarRange && (range === null || this.avatarRange === null || !sameRange(range, this.avatarRange))) {
+      this.avatarRange = range;
+      this.avatar.setRange(range);
     }
+    if (angles) this.avatar.setPose(angles);
+    this.avatar.setTracking(angles !== null);
+  }
+
+  setHint(hint: Hint | null): void {
+    if (hint === null) {
+      this.hintEl.classList.remove("show");
+      return;
+    }
+    this.hintEl.textContent = hint === "slower" ? LINES.hintSlower : LINES.hintEdge;
+    this.hintEl.classList.add("show");
   }
 
   showPause(info: PauseInfo, actions: { onResume: () => void; onQuit: () => void; onUseKeys?: () => void }): void {
-    this.say(info.text, "slow");
+    this.live.textContent = info.detail;
+    this.pauseBtn.textContent = "Resume";
+    if (info.resumesItself) {
+      // A safety pause: one calm line over the frozen scene; it clears itself.
+      this.softPause.textContent = info.text;
+      this.softPause.classList.add("show");
+      this.app.classList.add("paused");
+      this.panelKind = "soft";
+      return;
+    }
     this.showPanel((p) => {
-      p.append(el("h2", undefined, "Paused"), el("p", undefined, info.text));
-      if (info.resumesItself) p.append(el("p", "small", "Play continues by itself once you're back near the middle and moving gently."));
+      p.append(el("h2", undefined, info.text), el("p", undefined, info.detail));
       const row = el("div", "actions");
       if (actions.onUseKeys) row.append(this.button("Mouse or arrow keys", true, actions.onUseKeys));
       if (info.canResume) row.append(this.button("Resume", true, actions.onResume));
@@ -452,27 +561,24 @@ export class BoardView implements GameView {
       p.append(row);
     });
     this.panelKind = "pause";
-    this.pauseBtn.textContent = "Resume";
   }
 
   hidePause(): void {
     this.pauseBtn.textContent = "Pause";
+    this.softPause.classList.remove("show");
+    this.app.classList.remove("paused");
     if (this.panelKind === "pause") this.hidePanel();
+    if (this.panelKind === "soft") this.panelKind = null;
   }
 
   showRetryCalibration(text: string, onRetry: () => void): void {
-    this.showPanel((p) => {
-      p.append(el("h2", undefined, "Once more"), el("p", undefined, text));
-      const row = el("div", "actions");
-      row.append(this.button("Warm up again", true, onRetry), this.button("Quit", false, () => this.onLeave()));
-      p.append(row);
-    });
+    this.showIntro(text, { button: { label: "Warm up again", onClick: onRetry }, links: [{ label: "Quit", onClick: () => this.onLeave() }], orb: null });
   }
 
   showSummary(summary: SessionSummary): void {
     this.showPanel((p) => {
       p.classList.add("wide");
-      p.append(el("h2", undefined, "That's all for tonight"), el("p", undefined, summary.outro));
+      p.append(el("h2", undefined, "That's all for tonight"));
       p.append(summaryTable(summary.hud.rows));
       p.append(el("p", "small", `${summary.reps} of ${summary.prescribedReps} reps in the plan. Progress indicator, not a clinical measurement.`));
       if (summary.saveError) p.append(el("p", "small warn", summary.saveError));
@@ -483,7 +589,7 @@ export class BoardView implements GameView {
     });
   }
 
-  // ---- other panels (start, progress, load error) ----
+  // ---- panels (progress, load error, manual pause, summary) ----
 
   showPanel(build: (panel: HTMLElement) => void): HTMLElement {
     this.panelKind = "other";
@@ -505,10 +611,7 @@ export class BoardView implements GameView {
       p.classList.add("wide");
       p.append(el("h2", undefined, "Your progress"));
       const last = history[history.length - 1];
-      if (last?.movements) {
-        p.append(el("p", "small", `Last time, ${new Date(last.date).toLocaleDateString()}:`));
-        p.append(summaryTableFromRecord(last));
-      }
+      if (last?.movements) p.append(summaryTableFromRecord(last));
       p.append(this.chartBlock(history));
       const row = el("div", "actions");
       row.append(this.button("Back", true, onBack));
@@ -517,13 +620,7 @@ export class BoardView implements GameView {
   }
 
   showLoadError(text: string, onBack?: () => void): void {
-    this.say(text, "oops");
-    this.showPanel((p) => {
-      p.append(el("h2", undefined, "This game would not open"), el("p", undefined, text));
-      const row = el("div", "actions");
-      row.append(this.button(onBack ? "Choose another game" : "Reload", true, onBack ?? (() => location.reload())));
-      p.append(row);
-    });
+    this.showIntro(text, { button: { label: onBack ? "Choose another game" : "Reload", onClick: onBack ?? (() => location.reload()) }, orb: null });
   }
 
   setSoundLabel(on: boolean): void {
@@ -535,41 +632,6 @@ export class BoardView implements GameView {
     b.type = "button";
     b.addEventListener("click", onClick);
     return b;
-  }
-
-  // ---- readout ----
-
-  private buildLedger(model: HudModel): void {
-    this.hudKey = model.rows.map((r) => r.movementId).join("|");
-    this.ledger.innerHTML = "";
-    this.hudRows.clear();
-    this.stageHeading = el("p", "ledger-stage", model.stage);
-    this.ledger.append(this.stageHeading);
-    for (const r of model.rows) {
-      const row = el("div", "lrow");
-      const head = el("div", "lhead");
-      const now = el("span", "lnow");
-      head.append(el("span", "laxis", r.label), now);
-      const gauge = document.createElementNS(SVG_NS, "svg");
-      gauge.setAttribute("viewBox", "0 0 200 28");
-      gauge.setAttribute("preserveAspectRatio", "none");
-      gauge.setAttribute("class", "gauge");
-      gauge.setAttribute("aria-hidden", "true");
-      const facts = el("div", "lfacts");
-      const fact = (label: string): HTMLElement => {
-        const f = el("span", "fact");
-        const v = el("b");
-        f.append(el("small", undefined, label), v);
-        facts.append(f);
-        return v;
-      };
-      const target = fact("Target");
-      const best = fact("Best");
-      const reps = fact("Reps");
-      row.append(head, gauge, facts);
-      this.ledger.append(row);
-      this.hudRows.set(r.movementId, { now, target, best, reps, gauge });
-    }
   }
 
   private chartBlock(history: readonly SessionRecord[]): HTMLElement {
@@ -590,6 +652,10 @@ function setText(node: HTMLElement, text: string): void {
   if (node.textContent !== text) node.textContent = text;
 }
 
+function sameRange(a: SafeRange, b: SafeRange): boolean {
+  return a.minYaw === b.minYaw && a.maxYaw === b.maxYaw && a.minPitch === b.minPitch && a.maxPitch === b.maxPitch && a.minRoll === b.minRoll && a.maxRoll === b.maxRoll;
+}
+
 /** Which of the four spots a board point is, if any. */
 function spotFor(p: BoardPoint): SpotSide | null {
   const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
@@ -598,24 +664,7 @@ function spotFor(p: BoardPoint): SpotSide | null {
   return null;
 }
 
-/** A scale from the far left (or down) edge to the far right (or up), with target, best and now. */
-function drawGauge(svg: SVGSVGElement, r: HudRow): void {
-  const span = Math.max(10, r.edge.negative, r.edge.positive, r.prescribedAngle) * 1.08;
-  const x = (deg: number): number => 100 + (deg / span) * 94;
-  const parts: string[] = [];
-  parts.push(`<line class="g-track" x1="6" y1="14" x2="194" y2="14"/>`);
-  if (r.edge.negative > 0 || r.edge.positive > 0) parts.push(`<rect class="g-range" x="${x(-r.edge.negative)}" y="11" width="${x(r.edge.positive) - x(-r.edge.negative)}" height="6" rx="3"/>`);
-  parts.push(`<line class="g-mid" x1="100" y1="6" x2="100" y2="22"/>`);
-  for (const [side, sign] of [["negative", -1], ["positive", 1]] as const) {
-    const b = r.best[side];
-    if (b > 0.5) parts.push(`<line class="g-best" x1="${x(sign * b)}" y1="7" x2="${x(sign * b)}" y2="21"/>`);
-    const t = r.targets[side];
-    if (t !== undefined) parts.push(`<line class="g-target" x1="${x(sign * t)}" y1="3" x2="${x(sign * t)}" y2="25"/>`);
-  }
-  if (r.current !== null) parts.push(`<rect class="g-now" x="${x(r.current) - 1.8}" y="5" width="3.6" height="18" rx="1.8"/>`);
-  svg.innerHTML = parts.join("");
-}
-
+/** The numbers, for the end of the session only. */
 function summaryTable(rows: readonly HudRow[]): HTMLElement {
   const t = el("table", "summary");
   const head = el("tr");
@@ -632,7 +681,7 @@ function summaryTable(rows: readonly HudRow[]): HTMLElement {
 function summaryTableFromRecord(rec: SessionRecord): HTMLElement {
   const t = el("table", "summary");
   const head = el("tr");
-  for (const h of ["Movement", "Prescribed", "Best", "Reps"]) head.append(el("th", undefined, h));
+  for (const h of ["Movement", "Prescribed", "Best last time", "Reps"]) head.append(el("th", undefined, h));
   t.append(head);
   const words: Record<string, [string, string, string]> = { yaw: ["Turn", "left", "right"], pitch: ["Nod", "down", "up"], roll: ["Tilt", "left", "right"] };
   for (const m of rec.movements ?? []) {

@@ -97,6 +97,25 @@ export interface Sounds {
   readonly edgeWarning?: string;
 }
 
+/**
+ * Named system lines the runtime speaks outside the questions. Each is
+ * optional; without one the runtime uses its built-in text (read with speech
+ * synthesis, except where noted in RECIPE.md).
+ */
+export const VOICE_IDS = [
+  "warmupCentre",
+  "warmupLeft",
+  "warmupRight",
+  "warmupDown",
+  "warmupUp",
+  "warmupTiltLeft",
+  "warmupTiltRight",
+  "warmupReached",
+  "slowDown",
+] as const;
+export type VoiceId = (typeof VOICE_IDS)[number];
+export type Voice = Partial<Record<VoiceId, Line>>;
+
 export interface Recipe {
   readonly schemaVersion: typeof RECIPE_SCHEMA_VERSION;
   readonly title: string;
@@ -113,6 +132,8 @@ export interface Recipe {
   readonly images?: Images;
   /** Missing slots fall back to built-in soft synthesized sounds. */
   readonly sounds?: Sounds;
+  /** Optional recorded system lines (warm-up instructions, the slow-down hint). */
+  readonly voice?: Voice;
   /** Conservative interpretations the forge applied to an ambiguous prescription. */
   readonly conservativeChoices?: readonly string[];
 }
@@ -380,7 +401,7 @@ export function validateRecipe(input: unknown): RecipeResult {
   if (!isObj(input)) return { ok: false, errors: [{ path: "", message: "recipe must be a JSON object" }] };
   checkKeys(c, "", input, [
     "schemaVersion", "title", "language", "theme", "dwellSeconds", "movements", "questions",
-    "intro", "outro", "images", "sounds", "conservativeChoices",
+    "intro", "outro", "images", "sounds", "voice", "conservativeChoices",
   ]);
 
   if (input["schemaVersion"] !== RECIPE_SCHEMA_VERSION) {
@@ -444,6 +465,20 @@ export function validateRecipe(input: unknown): RecipeResult {
   const outro = optionalLine(c, "outro", input["outro"]);
   const imgs = images(c, "images", input["images"]);
   const snds = sounds(c, "sounds", input["sounds"]);
+  let voice: Record<string, Line> | undefined;
+  const rawVoice = input["voice"];
+  if (rawVoice !== undefined) {
+    if (!isObj(rawVoice)) c.add("voice", "must be an object of named lines");
+    else {
+      checkKeys(c, "voice", rawVoice, VOICE_IDS);
+      voice = {};
+      for (const k of VOICE_IDS) {
+        if (rawVoice[k] === undefined) continue;
+        const l = line(c, `voice.${k}`, rawVoice[k]);
+        if (l) voice[k] = l;
+      }
+    }
+  }
 
   let choices: string[] | undefined;
   if (input["conservativeChoices"] !== undefined) {
@@ -475,6 +510,7 @@ export function validateRecipe(input: unknown): RecipeResult {
     ...(outro ? { outro } : {}),
     ...(imgs ? { images: imgs } : {}),
     ...(snds ? { sounds: snds } : {}),
+    ...(voice ? { voice: voice as Voice } : {}),
     ...(choices ? { conservativeChoices: choices } : {}),
   };
   return { ok: true, recipe };
@@ -510,6 +546,7 @@ export function collectAssetRefs(recipe: Recipe): string[] {
   for (const v of Object.values(recipe.sounds ?? {})) add(v);
   add(recipe.intro?.audio);
   add(recipe.outro?.audio);
+  for (const v of Object.values(recipe.voice ?? {})) add(v?.audio);
   for (const q of recipe.questions) {
     add(q.prompt.audio);
     add(q.hint?.audio);

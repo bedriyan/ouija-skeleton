@@ -86,6 +86,15 @@ export const LINES = {
   edge: "That's the edge of your range. Ease back toward the middle.",
   finished: "That's all for tonight. Rest your neck. Your progress stays on this device.",
   loadError: "This game would not open. Check that its folder is complete, then choose a game again.",
+  // Onboarding, one line at a time.
+  welcome1: "Welcome to the Spirit Board",
+  startCamera: "Let's start your camera",
+  ready: "Today we'll exercise safely within this range, and play a little game together. There may be a few spooky sounds.",
+  // Short lines for the full-screen game: at most a few words on screen.
+  returnMiddle: "Return to the middle",
+  correctShort: "Correct",
+  hintSlower: "A little slower",
+  hintEdge: "Back toward the middle",
 } as const;
 
 export function pauseLine(reason: PauseReason): string {
@@ -105,4 +114,31 @@ export function pauseLine(reason: PauseReason): string {
 /** Safety pauses clear themselves; only a manual pause needs a button. */
 export function pauseResumesItself(reason: PauseReason): boolean {
   return reason !== "manual" && reason !== "no-camera";
+}
+
+/** One short on-screen line for a pause; the voice (or a panel) carries any more. */
+export function pauseShort(reason: PauseReason): string {
+  switch (reason) {
+    case "jerk":
+      return "Slowly. Ease back toward the middle.";
+    case "stale-pose":
+    case "unreliable-pose":
+      return "Face the screen, with your face in the light.";
+    case "no-camera":
+      return "The camera is asleep.";
+    case "manual":
+      return "Paused";
+  }
+}
+
+/** The recorded warm-up line for one side, by its recipe voice id. */
+export function warmupVoiceId(axis: RecipeAxis, dir: Direction): "warmupLeft" | "warmupRight" | "warmupDown" | "warmupUp" | "warmupTiltLeft" | "warmupTiltRight" {
+  switch (axis) {
+    case "yaw":
+      return dir === "negative" ? "warmupLeft" : "warmupRight";
+    case "pitch":
+      return dir === "negative" ? "warmupDown" : "warmupUp";
+    case "roll":
+      return dir === "negative" ? "warmupTiltLeft" : "warmupTiltRight";
+  }
 }

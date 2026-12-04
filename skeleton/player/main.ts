@@ -13,6 +13,7 @@ import { describeLoadError, httpGameSource, loadGame, type LoadedGame } from "..
 import { LINES } from "../src/runtime/ghost-lines.js";
 import { InputPoseSource } from "../src/runtime/input-pose-source.js";
 import { prescriptionMax } from "../src/runtime/layout.js";
+import { ENGINE_MOTION } from "../src/runtime/motion-tuning.js";
 import { IndexedDbSessionStore } from "../src/runtime/session-store-idb.js";
 import { WebAudioSounds } from "../src/runtime/sounds.js";
 import { DEFAULT_ART, loadScene, resolveArt } from "./defaults.js";
@@ -66,8 +67,6 @@ async function main(): Promise<void> {
   const scene = await loadScene(art, recipe.images?.board !== undefined);
   const view = new BoardView(root, scene, recipe.theme.variant);
   const sounds = new WebAudioSounds(recipe, (p) => game.url(p));
-  view.setQuestion({ text: recipe.title });
-  view.say(LINES.welcome, "calm");
   view.onLeave = () => location.reload();
   view.onSound = () => {
     sounds.setMuted(!sounds.isMuted);
@@ -79,44 +78,25 @@ async function main(): Promise<void> {
     if (e.key === "Escape") escapePause();
   });
 
-  showStart();
+  const DISCLAIMER =
+    "A game for entertainment. It can complement a physiotherapist's program, and your physiotherapist's prescription and judgment always come first. Camera pictures never leave your device.";
+
+  // Onboarding, one line at a time: welcome, then the camera.
+  view.showIntro(LINES.welcome1);
+  window.setTimeout(showStart, 2600);
 
   function showStart(): void {
-    view.showPanel((p) => {
-      const eyebrow = document.createElement("p");
-      eyebrow.className = "eyebrow";
-      eyebrow.textContent = "A Halloween trivia game you answer with your head";
-      const h = document.createElement("h1");
-      h.textContent = recipe.title;
-      const intro = document.createElement("p");
-      intro.textContent = recipe.intro?.text ?? LINES.welcome;
-      const small = document.createElement("p");
-      small.className = "small";
-      small.textContent =
-        "A game for entertainment. It can complement a physiotherapist's program, and your physiotherapist's prescription and judgment always come first. Camera pictures never leave your device.";
-      const actions = document.createElement("div");
-      actions.className = "actions";
-      const start = view.button("Start with camera", true, () => void begin("camera"));
-      start.classList.add("big");
-      actions.append(
-        start,
-        view.button("Mouse or arrow keys", false, () => void begin("input")),
-        view.button("My progress", false, () => void showProgress()),
-      );
-      p.append(eyebrow, h, intro, actions, small);
-
-      if (games.length > 1) {
-        const row = document.createElement("div");
-        row.className = "actions";
-        for (const g of games.filter((x) => x.id !== gameId)) row.append(view.button(`Play: ${g.title}`, false, () => chooseGame(g.id)));
-        p.append(row);
-      }
-      if (recipe.conservativeChoices && recipe.conservativeChoices.length > 0) {
-        const note = document.createElement("p");
-        note.className = "small";
-        note.textContent = `Set up cautiously: ${recipe.conservativeChoices.join(" ")}`;
-        p.append(note);
-      }
+    view.hidePanel();
+    const links = [
+      { label: "or play with mouse or arrow keys", onClick: () => void begin("input") },
+      { label: "My progress", onClick: () => void showProgress() },
+      ...games.filter((g) => g.id !== gameId).map((g) => ({ label: `Play ${g.title} instead`, onClick: () => chooseGame(g.id) })),
+    ];
+    const cautious = recipe.conservativeChoices?.length ? ` Set up cautiously: ${recipe.conservativeChoices.join(" ")}` : "";
+    view.showIntro(LINES.startCamera, {
+      button: { label: "Start camera", onClick: () => void begin("camera") },
+      links,
+      foot: DISCLAIMER + cautious,
     });
   }
 
@@ -125,19 +105,19 @@ async function main(): Promise<void> {
     try {
       history = await store.list(gameId);
     } catch {
-      view.say("I couldn't open the saved progress on this device. You can still play.", "slow");
+      view.say("I couldn't open the saved progress on this device. You can still play.");
     }
     view.showProgress(history, showStart);
   }
 
   async function begin(mode: "camera" | "input"): Promise<void> {
     view.hidePanel();
+    view.showIntro(mode === "camera" ? "Waking the camera" : LINES.welcome1, { orb: mode === "camera" ? "searching" : null });
     const unlocking = sounds.unlock();
     const input =
       mode === "input"
         ? new InputPoseSource(systemClock, {
-            region: () => document.querySelector(".stage")?.getBoundingClientRect() ?? null,
-            ignore: (e) => e.target instanceof Element && e.target.closest(".sheet, .top, .ledger, .overlay, .note") !== null,
+            ignore: (e) => e.target instanceof Element && e.target.closest(".controls, .overlay, .note, .intro-actions") !== null,
           })
         : null;
     const centering =
@@ -151,16 +131,13 @@ async function main(): Promise<void> {
           )
         : null;
     const pose: PoseSource = input ?? (centering as PoseSource);
-    if (mode === "camera") {
-      view.say(LINES.cameraStarting, "calm");
-      view.setWaiting("camera");
-    }
     await unlocking;
 
     const engine = new HeadMotionEngine({
       pose,
       clock: systemClock,
-      config: { dwellMs: recipe.dwellSeconds * 1000, prescription: prescriptionMax(recipe) },
+      // Only a genuinely sudden jerk pauses; brisk movement gets a gentle hint (motion-tuning.ts).
+      config: { ...ENGINE_MOTION, dwellMs: recipe.dwellSeconds * 1000, prescription: prescriptionMax(recipe) },
     });
     let ended = false;
     const session = new GameSession(recipe, {

@@ -155,5 +155,35 @@
     "correct": "audio/correct.wav",
     "wrong": "audio/wrong.wav",
     "edgeWarning": "audio/ghost/edge-warning.wav"
+  },
+  "voice": {
+    "warmupCentre": {
+      "text": "Sit comfortably and look at the middle of the board. Hold still a moment while I find your centre.",
+      "audio": "audio/ghost/warmup-centre.wav"
+    },
+    "warmupLeft": {
+      "text": "Slowly turn your head to the left, only as far as is comfortable.",
+      "audio": "audio/ghost/warmup-left.wav"
+    },
+    "warmupRight": {
+      "text": "Now slowly turn your head to the right, only as far as is comfortable.",
+      "audio": "audio/ghost/warmup-right.wav"
+    },
+    "warmupDown": {
+      "text": "Gently lower your chin, only as far as is comfortable.",
+      "audio": "audio/ghost/warmup-down.wav"
+    },
+    "warmupUp": {
+      "text": "Gently lift your chin, only as far as is comfortable.",
+      "audio": "audio/ghost/warmup-up.wav"
+    },
+    "warmupReached": {
+      "text": "That's far enough. The board has noted it.",
+      "audio": "audio/ghost/warmup-reached.wav"
+    },
+    "slowDown": {
+      "text": "Slowly, now. The spirits prefer a gentle pace. Ease back toward the middle and we'll carry on.",
+      "audio": "audio/ghost/slow-down.wav"
+    }
   }
 }

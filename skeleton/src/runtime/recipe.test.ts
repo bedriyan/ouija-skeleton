@@ -106,6 +106,13 @@ describe("recipe schema", () => {
     expect(e).toMatch(/sounds.whisper/);
   });
 
+  it("accepts recorded system lines and rejects unknown ones or bad paths", () => {
+    const ok = validateRecipe({ ...minimal(), voice: { slowDown: { text: "Slowly.", audio: "audio/slow.wav" } } });
+    expect(ok.ok && collectAssetRefs(ok.recipe)).toEqual(["audio/slow.wav"]);
+    expect(errorsOf({ ...minimal(), voice: { shout: { text: "x" } } })).toContain("voice.shout: unknown field");
+    expect(errorsOf({ ...minimal(), voice: { slowDown: { text: "x", audio: "../x.wav" } } }).join()).toMatch(/voice.slowDown.audio/);
+  });
+
   it("collects every referenced asset once", () => {
     const r = validateRecipe({
       ...minimal(),

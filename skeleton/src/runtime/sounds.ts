@@ -124,40 +124,69 @@ export class WebAudioSounds implements SoundPort {
     whisperGain.gain.setTargetAtTime(target, ctx.currentTime, WHISPER_TIME_CONSTANT);
   }
 
-  speak(line: Line): void {
+  /**
+   * Play a line: its recorded file, or speech synthesis (`synth: false` skips
+   * the synthesized voice and only shows the text). Settles when the line has
+   * finished, failed, or been cut off by the next line or a pause.
+   */
+  speak(line: Line, opts: { synth?: boolean } = {}): Promise<void> {
     this.stopSpeech();
-    if (this.muted) return;
+    if (this.muted) return Promise.resolve();
     const token = ++this.lineToken;
-    if (line.audio) {
-      const audio = new Audio(this.url(line.audio));
-      audio.volume = 0.9;
-      this.lineAudio = audio;
-      void audio.play().catch(() => {
-        // The file would not play (autoplay rules or a bad file): read the text instead.
-        if (token === this.lineToken) this.speakText(line.text);
-      });
-      return;
-    }
-    this.speakText(line.text);
+    const synth = opts.synth ?? true;
+    return new Promise<void>((resolve) => {
+      this.settle = resolve;
+      const done = (): void => {
+        if (token !== this.lineToken) return;
+        this.settle = null;
+        resolve();
+      };
+      if (line.audio) {
+        const audio = new Audio(this.url(line.audio));
+        audio.volume = 0.9;
+        audio.onended = done;
+        this.lineAudio = audio;
+        void audio.play().catch(() => {
+          // The file would not play (autoplay rules or a bad file): read the text instead.
+          if (token !== this.lineToken) return;
+          if (synth) this.speakText(line.text, done);
+          else done();
+        });
+        return;
+      }
+      if (synth) this.speakText(line.text, done);
+      else done();
+    });
   }
 
-  private speakText(text: string): void {
-    if (typeof speechSynthesis === "undefined" || typeof SpeechSynthesisUtterance === "undefined") return;
+  private settle: (() => void) | null = null;
+
+  private speakText(text: string, done: () => void): void {
+    if (typeof speechSynthesis === "undefined" || typeof SpeechSynthesisUtterance === "undefined") {
+      done();
+      return;
+    }
     const u = new SpeechSynthesisUtterance(text);
     u.lang = this.recipe.language ?? "en";
     u.rate = 0.9;
     u.pitch = 1.15;
     u.volume = 0.9;
+    u.onend = done;
+    u.onerror = done;
     speechSynthesis.speak(u);
   }
 
   stopSpeech(): void {
     this.lineToken += 1;
     if (this.lineAudio) {
+      this.lineAudio.onended = null;
       this.lineAudio.pause();
       this.lineAudio = null;
     }
     if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    const settle = this.settle;
+    this.settle = null;
+    settle?.();
   }
 
   silence(): void {

@@ -1,7 +1,7 @@
 /** fast-check generators for recipes. Used by tests only. */
 import fc from "fast-check";
 import type { AnswerOption, Line, Movement, Question, Recipe, RecipeAxis, ThemeVariant } from "./recipe.js";
-import { RECIPE_SCHEMA_VERSION } from "./recipe.js";
+import { RECIPE_SCHEMA_VERSION, VOICE_IDS } from "./recipe.js";
 
 const word = fc
   .array(fc.constantFrom(..."abcdefghijklmnopqrstuvwxyz çğıöşüéÉ0123456789.,!?'-".split("")), { minLength: 1, maxLength: 24 })
@@ -93,6 +93,11 @@ const sounds = fc.option(
   { nil: undefined },
 );
 
+const voice = fc.option(
+  fc.record(Object.fromEntries(VOICE_IDS.map((k) => [k, line])) as Record<(typeof VOICE_IDS)[number], fc.Arbitrary<Line>>, { requiredKeys: [] }),
+  { nil: undefined },
+);
+
 /** Any valid recipe, with its keys in the canonical order the validator produces. */
 export const recipeArb: fc.Arbitrary<Recipe> = movements.chain((ms) =>
   fc
@@ -106,9 +111,10 @@ export const recipeArb: fc.Arbitrary<Recipe> = movements.chain((ms) =>
       optionalLine,
       images,
       sounds,
+      voice,
       fc.option(fc.array(word, { maxLength: 3 }), { nil: undefined }),
     )
-    .map(([title, language, variant, dwellSeconds, questions, intro, outro, imgs, snds, choices]): Recipe => ({
+    .map(([title, language, variant, dwellSeconds, questions, intro, outro, imgs, snds, vc, choices]): Recipe => ({
       schemaVersion: RECIPE_SCHEMA_VERSION,
       title,
       ...(language ? { language } : {}),
@@ -120,6 +126,7 @@ export const recipeArb: fc.Arbitrary<Recipe> = movements.chain((ms) =>
       ...(outro ? { outro } : {}),
       ...(imgs ? { images: imgs } : {}),
       ...(snds ? { sounds: snds } : {}),
+      ...(vc ? { voice: vc } : {}),
       ...(choices ? { conservativeChoices: choices } : {}),
     })),
 );
