@@ -14,7 +14,7 @@ The skeleton is the engine that makes new games. A physiotherapist writes a pres
 
 ## Try it in 30 seconds
 
-1. Open [LIVE URL].
+1. Open [https://kiro-hackathon-black.vercel.app](https://kiro-hackathon-black.vercel.app).
 2. Choose **Play with camera** (allow the camera when the browser asks) or **Mouse or arrow keys**.
 3. Play the demo game. The warm-up shows each movement, then move toward an answer and hold while the ring fills. Escape pauses.
 
@@ -156,7 +156,7 @@ Kiro CLI ran several sessions at once, each in its own git worktree on its own b
 
 ### Kiro on the web
 
-Kiro on the web opened the CI pull request.
+Kiro on the web opened the [CI pull request](https://github.com/bedriyan/ouija-skeleton/pull/1).
 
 ## Credits
 

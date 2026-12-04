@@ -22,7 +22,7 @@ root `package.json` or lockfile.
 | `head-motion-tests-on-save` | `PostFileSave`, `skeleton/src/pose/**/*.ts` | Runs `npm run test --workspace skeleton -- src/pose`, which includes the fast-check property tests. |
 | `validate-recipe-on-save` | `PostFileSave`, `apps/**/recipe.json` | Runs `tools/hooks/validate-recipe.mjs`: valid JSON, safe range includes neutral, every target inside the range, every asset the recipe mentions exists (existence only, images are never opened). |
 | `ghost-voice-check-on-save` | `PostFileSave`, UI text under `skeleton/src/ghost-voice/` and `apps/*/src`, `apps/*/public`, `apps/*/index.*` | Asks the agent to check each ghost line against `ux-voice.md`: calm, clean and dry-witted (not babyish or gushing), never scary, and says what to do next. |
-| `new-game` | `Manual` | Asks for the prescription and patient interests, runs `npm run forge -- "<prescription>" --out apps/<name>`, validates the recipe, then simulates it in ouija-lab. The forge does not exist yet. |
+| `new-game` | `Manual` | Asks for the prescription and patient interests, runs `npm run forge -- "<prescription>" --out apps/<name>`, validates the recipe, then simulates it in ouija-lab. |
 | `demo-screenshots` | `Manual` | Starts each app, captures screenshots with a fake camera into `docs/screenshots/`, never opens them. |
 
 Limits worth knowing, from the Kiro hooks docs:
@@ -77,9 +77,9 @@ selection and edge bands a player gets.
 
 All angles are degrees. `recipePath` reads a generated game's `recipe.json`
 (`name`, `targets[{id, angles, zoneRadiusDeg}]`, optional `safeRange`,
-`prescription`). That schema is an assumption until the forge exists; adjust
+`prescription`). The forge (`skeleton/src/forge/`) writes this format; keep it aligned and adjust
 `tools/ouija-lab/src/recipe.ts` and `tools/hooks/validate-recipe.mjs` together
-when it lands.
+when it changes.
 
 Run its tests with `npm test --prefix tools/ouija-lab`. They need
 `skeleton/src/pose` present, so run them after the head-motion branch is merged.
