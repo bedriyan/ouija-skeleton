@@ -134,6 +134,13 @@ describe("runForge with a fake Gemini", () => {
     expect(r.log.results.find((x) => x.itemId === "q1")?.final).toBe("fell-back");
   });
 
+  it("rejects a question the fact check says is not completely correct", async () => {
+    let n = 0;
+    const { r } = await forge({ claim: () => (++n === 1 ? { completelyCorrect: false, problem: "Arctic is the shallowest ocean." } : { completelyCorrect: true, problem: "" }) }, 1);
+    expect(r.log.rejections[0]).toMatchObject({ stage: "question", itemId: "q1", reason: "fact check says the answer is not completely correct: Arctic is the shallowest ocean." });
+    expect(r.log.results.find((x) => x.itemId === "q1")?.final).toBe("accepted");
+  });
+
   it("treats an unusable verifier reply as a rejection", async () => {
     const { r } = await forge({ verify: (_p, call) => (call === 1 ? "nonsense" : { correct: ["A"] }) }, 1);
     expect(r.log.rejections[0]?.reason).toBe("verifier gave no usable answer");

@@ -40,3 +40,31 @@ export function judgeVerification(picked: number[] | null, keyIndex: number): Ve
   if (picked[0] !== keyIndex) return { ok: false, reason: `verifier picked ${L(picked[0] as number)} but key says ${L(keyIndex)}` };
   return { ok: true };
 }
+
+/**
+ * Third look at each question, with a different framing: state the keyed answer as a claim
+ * and ask whether EVERY part of it is true. This catches questions that bundle two facts
+ * ("the smallest and deepest ocean") where the key fits only one of them.
+ */
+export function buildClaimPrompt(text: string, answer: string, trueFalse: boolean): string {
+  const claim = trueFalse ? `The statement "${text}" is ${answer.toLowerCase()}.` : `Question: ${text}\nAnswer: ${answer}`;
+  return [
+    "You are a strict fact checker. Read the claim below and check every single part of it against well-established facts.",
+    claim,
+    trueFalse
+      ? "Is the claim completely correct?"
+      : "Is the answer completely correct for the question, with every part of the question true of that answer, and no other well-known answer that fits equally well or better?",
+    'Reply with JSON only: {"completelyCorrect": true or false, "problem": "one short sentence if false, otherwise empty"}',
+  ].join("\n");
+}
+
+export function judgeClaim(raw: unknown): VerifyVerdict {
+  if (typeof raw !== "object" || raw === null) return { ok: false, reason: "fact check gave no usable answer" };
+  const o = raw as Record<string, unknown>;
+  if (o.completelyCorrect === true) return { ok: true };
+  if (o.completelyCorrect === false) {
+    const why = typeof o.problem === "string" && o.problem.trim() ? o.problem.trim().slice(0, 160) : "no reason given";
+    return { ok: false, reason: `fact check says the answer is not completely correct: ${why}` };
+  }
+  return { ok: false, reason: "fact check gave no usable answer" };
+}

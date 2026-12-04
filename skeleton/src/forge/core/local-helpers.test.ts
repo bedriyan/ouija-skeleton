@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { pcmToWav, wavToPcm } from "./audio.js";
 import { checkImageBytes, MIN_IMAGE_SIDE } from "./image-check.js";
 import { extractJson } from "./json-extract.js";
-import { buildVerifyPrompt, judgeVerification, parseVerifyAnswer } from "./verify.js";
+import { buildClaimPrompt, buildVerifyPrompt, judgeClaim, judgeVerification, parseVerifyAnswer } from "./verify.js";
 
 describe("extractJson", () => {
   it("finds the JSON value inside prose, code fences and thinking blocks", () => {
@@ -49,6 +49,18 @@ describe("second-pass verification", () => {
       }),
     );
     expect(judgeVerification(null, 0).ok).toBe(false);
+  });
+});
+
+describe("fact-check claim", () => {
+  it("states the keyed answer, and for true/false states the verdict", () => {
+    expect(buildClaimPrompt("Which river flows through Paris?", "Seine", false)).toContain("Answer: Seine");
+    expect(buildClaimPrompt("A spider has eight legs.", "True", true)).toContain('is true.');
+  });
+  it("passes only on an explicit true, and explains a failure", () => {
+    expect(judgeClaim({ completelyCorrect: true }).ok).toBe(true);
+    expect(judgeClaim({ completelyCorrect: false, problem: "bad" })).toEqual({ ok: false, reason: "fact check says the answer is not completely correct: bad" });
+    for (const junk of [null, "yes", {}, { completelyCorrect: "true" }, []]) expect(judgeClaim(junk).ok).toBe(false);
   });
 });
 

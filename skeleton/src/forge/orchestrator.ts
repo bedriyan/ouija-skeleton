@@ -18,7 +18,7 @@ import {
 } from "./core/question.js";
 import { runWithRetries, type RejectionEvent } from "./core/retry.js";
 import { clampTargetAmplitude, deriveSafeRange } from "./core/safe-range.js";
-import { buildVerifyPrompt, judgeVerification, parseVerifyAnswer } from "./core/verify.js";
+import { buildClaimPrompt, buildVerifyPrompt, judgeClaim, judgeVerification, parseVerifyAnswer } from "./core/verify.js";
 import type { ImageKey } from "./core/image-prompt.js";
 import { redactSecrets } from "./env.js";
 import type { ForgeProvider } from "./provider.js";
@@ -86,6 +86,7 @@ export function questionPrompt(p: ParsedPrescription, count: number, optionCount
       "Rules:",
       '- Each "text" is a short statement (under 14 words), not a question, that is clearly either true or false.',
       '- About half the statements are true and half false, in mixed order. Facts must be well established. Nothing gory or frightening.',
+      '- Each statement makes exactly ONE claim, with no "and" joining two facts, and no disputed superlatives.',
       '- "answer" is true if the statement is true, false if it is false.',
       "- hint: a gentle clue that does not give the answer away.",
       "- correctReaction / wrongReaction: one warm sentence from the ghost each. The wrong reaction must be kind and never shame the player.",
@@ -104,6 +105,7 @@ export function questionPrompt(p: ParsedPrescription, count: number, optionCount
     "Rules:",
     `- Each question has EXACTLY ${optionCount} answer options, EXACTLY ONE correct, all options distinct.`,
     "- Facts must be well established and true. No trick questions. Nothing gory or frightening.",
+    '- Ask about exactly ONE fact. Never join two facts with "and" (not "the smallest and deepest"). Avoid superlatives (largest, longest, tallest, deepest, most) unless the answer is universally agreed.',
     `- Question under ${LIMITS.lineTextMax / 4} words, each option under 6 words and ${LIMITS.optionTextMax} characters.`,
     `- "correct" is the one right answer. "wrong" lists exactly ${optionCount - 1} plausible but clearly wrong answers. None of them may repeat or mean the same as another.`,
     "- hint: a gentle clue that does not give the answer away.",
@@ -204,6 +206,10 @@ export async function runForge(
         try {
           const raw = await client.generateStructuredJson({ prompt: buildVerifyPrompt(c.text, c.options), task: "verify" });
           verdict = judgeVerification(parseVerifyAnswer(raw, c.options.length), c.correctIndices[0] as number);
+          if (verdict.ok) {
+            const key = c.options[c.correctIndices[0] as number] as string;
+            verdict = judgeClaim(await client.generateStructuredJson({ prompt: buildClaimPrompt(c.text, key, trueFalse), task: "verify" }));
+          }
         } catch (err) {
           if (err instanceof FatalForgeError) throw err;
           verdict = { ok: false as const, reason: sanitize(`error: ${err instanceof Error ? err.message : String(err)}`).slice(0, 300) };

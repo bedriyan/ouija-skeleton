@@ -13,6 +13,8 @@ export interface FakeOptions {
   transcript?: (spoken: string, call: number) => string;
   /** Answer a verify prompt. Default: the options whose text starts with "Right". */
   verify?: (prompt: string, call: number) => unknown;
+  /** Answer the fact-check prompt. Default: completely correct. */
+  claim?: (prompt: string) => unknown;
   fatal?: boolean;
 }
 
@@ -60,6 +62,7 @@ export class FakeProvider implements ForgeProvider {
     if (this.o.fatal) throw new FatalForgeError("no key");
     if (task === "verify") {
       this.calls.verify++;
+      if (prompt.includes("strict fact checker")) return this.o.claim ? this.o.claim(prompt) : { completelyCorrect: true, problem: "" };
       if (this.o.verify) return this.o.verify(prompt, this.calls.verify);
       const letters = [...prompt.matchAll(/^([A-D])\) (.*)$/gm)].filter((m) => (m[2] as string).startsWith("Right")).map((m) => m[1]);
       return { correct: letters.length ? letters : ["A"] };
