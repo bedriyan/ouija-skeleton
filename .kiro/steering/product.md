@@ -18,16 +18,30 @@ Two users, and neither of them is us:
 
 ## The problem
 
-Many people don't keep up their home exercise programmes, and patients ask
-for programmes that are more engaging and give them feedback. (For example,
-a systematic review of eHealth-supported home exercise for knee
-osteoarthritis reports that patients name a lack of motivation, feedback and
-personal contact as the main barriers to doing their home exercises: Schäfer
-et al., J Med Internet Res 2018;20(4):e152, https://www.jmir.org/2018/4/e152/.)
-The Ouija skeleton puts the same prescribed movements into a short game:
+Research on home exercise for musculoskeletal pain finds that many people
+don't keep up their programmes, and that patients point to a lack of
+motivation and feedback as reasons. None of this research is about neck pain
+specifically:
+
+- **Non-specific chronic low back pain.** A 2025 systematic review reports
+  that adherence to exercise therapy stays low, and finds low-certainty
+  evidence that feedback affects adherence. (Meuwissen et al., J Clin Med
+  2025;14(17):6251, https://www.mdpi.com/2077-0383/14/17/6251)
+- **Knee osteoarthritis.** A 2018 systematic review of eHealth-supported home
+  exercise states in its background that patients report a lack of
+  motivation, feedback and personal contact as the main barriers to home
+  exercise. (Schäfer et al., J Med Internet Res 2018;20(4):e152,
+  https://www.jmir.org/2018/4/e152/)
+
+The Ouija skeleton puts the prescribed neck movements into a short game:
 every answer is a head movement, and the planchette and the ghost respond to
-it straight away. We don't claim it improves adherence or outcomes; only that
-it is a more engaging way to do the prescribed movements.
+it straight away. That is the whole claim: a more engaging way to do the
+movements the physiotherapist prescribed, with immediate feedback.
+
+- Never claim the game reduces pain, improves adherence, or improves any
+  outcome.
+- Never claim boredom is the main reason people stop their exercises.
+- Never present the research above as evidence about neck pain.
 
 ## The look and feel
 
