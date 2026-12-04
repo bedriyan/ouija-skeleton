@@ -161,10 +161,11 @@ describe("ouija-lab simulation", () => {
       trace.push({ t, yaw: 0, pitch: 0, roll: 0 });
       t += 100;
     }
-    t += 33;
-    trace.push({ t, yaw: 0, pitch: 0, roll: 0, reliable: false });
-    t += 33;
-    trace.push({ t, yaw: 0, pitch: 0, roll: 0, reliable: false });
+    // A dropped frame or two only holds play; unreliable data past the grace pauses.
+    for (let i = 0; i < 16; i++) {
+      t += 33;
+      trace.push({ t, yaw: 0, pitch: 0, roll: 0, reliable: false });
+    }
     const rep = runSimulation({
       safeRange: { minYaw: -20, maxYaw: 20, minPitch: -15, maxPitch: 15, minRoll: -10, maxRoll: 10 },
       targets: [{ id: "left", angles: { yaw: -15, pitch: 0, roll: 0 }, zoneRadiusDeg: 6 }],
