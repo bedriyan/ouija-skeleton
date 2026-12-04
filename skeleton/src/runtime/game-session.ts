@@ -87,6 +87,8 @@ export interface SessionSummary {
   /** Set when the record could not be saved on this device. */
   readonly saveError?: string;
   readonly outro: string;
+  /** Pauses for sudden (jerky) movement during this session. */
+  readonly jerkPauses: number;
 }
 
 /** What the player is waiting for; the view shows a small thinking orb. */
@@ -279,6 +281,7 @@ export class GameSession {
   /** Lines in flight: the game waits for them before moving on. */
   private speechToken = 0;
   private speaking = false;
+  private jerkPauses = 0;
   private speakingSince = 0;
   /** Best angles count from the first question on, not the warm-up. */
   private recording = false;
@@ -532,6 +535,7 @@ export class GameSession {
   private onEngineEvent(e: HeadMotionEvent): void {
     switch (e.type) {
       case "pause": {
+        if (e.reason === "jerk" && !this.paused) this.jerkPauses += 1;
         this.paused = true;
         this.dwell = { fill: 0, at: -Infinity, id: null };
         this.d.sound.silence();
@@ -890,6 +894,7 @@ export class GameSession {
       history,
       ...(saveError ? { saveError } : {}),
       outro,
+      jerkPauses: this.jerkPauses,
     });
     this.d.onEnd?.(reason);
   }

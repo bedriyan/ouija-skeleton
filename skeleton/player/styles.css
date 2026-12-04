@@ -327,3 +327,14 @@ table.summary td { font-size: clamp(1.05rem, 1.6vw, 1.3rem); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- end-of-game report ---------- */
+.report-rows { display: grid; grid-template-columns: max-content 1fr; gap: 8px 24px; margin: 0 0 12px; font-size: 1.05rem; }
+.report-rows dt { color: var(--text-3); }
+.report-rows dd { margin: 0; color: var(--text); }
+@media print {
+  body * { visibility: hidden; }
+  .report, .report * { visibility: visible; color: #000 !important; }
+  .report { position: absolute; inset: 0; background: #fff !important; box-shadow: none; }
+  .report .actions, .report .chart { display: none; }
+}

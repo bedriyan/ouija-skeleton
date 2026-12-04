@@ -19,6 +19,7 @@ import type { OrbState } from "thinking-orbs/engine";
 import type { HeadAngles, SafeRange } from "../src/angles.js";
 import { HeadAvatar } from "../src/avatar/head-avatar.js";
 import { CHART_LABEL, chartModel, renderSeriesSvg } from "../src/runtime/chart.js";
+import { sessionReport } from "../src/runtime/session-report.js";
 import type { Act, AnswerSpec, AnswerState, GameView, Hint, Mood, PauseInfo, SessionSummary, Waiting } from "../src/runtime/game-session.js";
 import { LINES } from "../src/runtime/ghost-lines.js";
 import type { HudModel, HudRow } from "../src/runtime/hud.js";
@@ -590,15 +591,29 @@ export class BoardView implements GameView {
   }
 
   showSummary(summary: SessionSummary): void {
+    const report = sessionReport(summary.record, summary.jerkPauses);
     this.showPanel((p) => {
-      p.classList.add("wide");
-      p.append(el("h2", undefined, "That's all for tonight"));
-      p.append(summaryTable(summary.hud.rows));
-      p.append(el("p", "small", `${summary.reps} of ${summary.prescribedReps} reps in the plan. Progress indicator, not a clinical measurement.`));
+      p.classList.add("wide", "report");
+      p.append(el("h2", undefined, report.heading));
+      const dl = el("dl", "report-rows");
+      for (const [k, v] of report.rows) dl.append(el("dt", undefined, k), el("dd", undefined, v));
+      p.append(dl);
+      p.append(el("p", "small", report.note));
       if (summary.saveError) p.append(el("p", "small warn", summary.saveError));
       p.append(this.chartBlock(summary.history));
       const row = el("div", "actions");
-      row.append(this.button("Back to the start", true, () => this.onLeave()));
+      row.append(
+        this.button("Download report", true, () => {
+          const url = URL.createObjectURL(new Blob([report.text], { type: "text/plain" }));
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `session-report-${summary.record.date.slice(0, 10)}.txt`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }),
+        this.button("Print", false, () => window.print()),
+        this.button("Back to the start", false, () => this.onLeave()),
+      );
       p.append(row);
     });
   }
