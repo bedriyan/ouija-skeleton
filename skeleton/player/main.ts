@@ -90,12 +90,12 @@ async function main(): Promise<void> {
     const links = [
       { label: "or play with mouse or arrow keys", onClick: () => void begin("input") },
       { label: "My progress", onClick: () => void showProgress() },
-      ...games.filter((g) => g.id !== gameId).map((g) => ({ label: `Play ${g.title} instead`, onClick: () => chooseGame(g.id) })),
     ];
     const cautious = recipe.conservativeChoices?.length ? ` Set up cautiously: ${recipe.conservativeChoices.join(" ")}` : "";
     view.showIntro(LINES.startCamera, {
       button: { label: "Start camera", onClick: () => void begin("camera") },
       links,
+      games: games.map((g) => ({ id: g.id, title: g.title, current: g.id === gameId, onClick: () => chooseGame(g.id) })),
       foot: DISCLAIMER + cautious,
     });
   }

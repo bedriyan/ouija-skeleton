@@ -47,6 +47,8 @@ export interface IntroOptions {
   /** Small print under everything (the disclaimer on the first screens). */
   readonly foot?: string;
   readonly orb?: OrbState | null;
+  /** Small cards to pick the game; the current one is marked. */
+  readonly games?: ReadonlyArray<{ readonly id: string; readonly title: string; readonly current: boolean; readonly onClick: () => void }>;
 }
 
 interface Spot {
@@ -351,6 +353,20 @@ export class BoardView implements GameView {
         a.type = "button";
         a.addEventListener("click", l.onClick);
         row.append(a);
+      }
+      this.introActions.append(row);
+    }
+    if (opts.games && opts.games.length > 1) {
+      const row = el("div", "game-cards");
+      row.setAttribute("role", "group");
+      row.setAttribute("aria-label", "Choose a game");
+      for (const g of opts.games) {
+        const c = el("button", g.current ? "game-card current" : "game-card");
+        c.type = "button";
+        c.setAttribute("aria-pressed", String(g.current));
+        c.append(el("span", "game-kicker", g.current ? "Selected" : "Play this"), el("span", "game-title", g.title));
+        if (!g.current) c.addEventListener("click", g.onClick);
+        row.append(c);
       }
       this.introActions.append(row);
     }
