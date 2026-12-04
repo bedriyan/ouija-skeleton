@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { handle } from "../../server/gemini-gateway.js";
+import { handle } from "./gemini/gateway.js";
 import { buildImagePrompt, buildStyleRubricPrompt, NO_TEXT_CLAUSE, STYLE_SENTENCE } from "./core/image-prompt.js";
 import { parseEnvFile, redactSecrets } from "./env.js";
 import { parseArgs } from "./cli.js";
@@ -12,7 +12,6 @@ describe("gateway", () => {
   const saved = { ...process.env };
   beforeEach(() => {
     delete process.env.GEMINI_API_KEY;
-    delete process.env.FORGE_GATEWAY_TOKEN;
   });
   afterEach(() => {
     process.env = { ...saved };
@@ -32,12 +31,6 @@ describe("gateway", () => {
     expect((await handle(post("not json"))).status).toBe(400);
     expect((await handle(post({ op: "nope" }))).status).toBe(400);
     expect((await handle(post({ op: "image", prompt: "p", aspectRatio: "9:9" }))).status).toBe(400);
-  });
-
-  it("requires the gateway token when one is configured", async () => {
-    process.env.GEMINI_API_KEY = "k";
-    process.env.FORGE_GATEWAY_TOKEN = "t0k";
-    expect((await handle(post({ op: "text-json", prompt: "hi" }))).status).toBe(401);
   });
 
   it("never logs or returns the key or request text when the key is rejected", async () => {
@@ -90,13 +83,17 @@ describe("env helpers", () => {
 describe("cli args", () => {
   it("parses prescription and options", () => {
     expect(parseArgs(["neck", "turns", "--out", "apps/x", "--questions", "3", "--force"])).toEqual({
-      prescription: "neck turns", out: "apps/x", questions: 3, force: true,
+      prescription: "neck turns", out: "apps/x", questions: 3, force: true, provider: "local", ownArt: [],
     });
+    expect(parseArgs(["x", "--provider", "gemini", "--own-art", "board,cover"])).toMatchObject({ provider: "gemini", ownArt: ["board", "cover"] });
+    expect(parseArgs(["x"], { FORGE_PROVIDER: "gemini" })).toMatchObject({ provider: "gemini" });
   });
   it("rejects bad input", () => {
     expect(parseArgs(["--bogus"])).toHaveProperty("error");
     expect(parseArgs(["x", "--questions", "0"])).toHaveProperty("error");
     expect(parseArgs(["x", "--out"])).toHaveProperty("error");
+    expect(parseArgs(["x", "--provider", "openai"])).toHaveProperty("error");
+    expect(parseArgs(["x", "--own-art", "banner"])).toHaveProperty("error");
   });
 });
 

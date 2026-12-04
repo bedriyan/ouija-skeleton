@@ -112,25 +112,42 @@ function bytesToPcm(bytes: Uint8Array, offset: number, length: number): Int16Arr
   return pcm;
 }
 
-/** Read mono 16-bit PCM out of a WAV file. Returns null if it is not that. */
+/**
+ * Read a WAV file as mono 16-bit PCM. Accepts 16-bit integer or 32-bit float
+ * samples with any channel count (channels are averaged). Returns null otherwise.
+ */
 export function wavToPcm(bytes: Uint8Array): { pcm: Int16Array; sampleRateHz: number } | null {
   if (bytes.length < 44) return null;
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const tag = (o: number) => String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3));
   if (tag(0) !== "RIFF" || tag(8) !== "WAVE") return null;
   let pos = 12;
-  let rate = 0;
-  let ok = false;
+  let fmt: { format: number; channels: number; rate: number; bits: number } | null = null;
   while (pos + 8 <= bytes.length) {
     const id = tag(pos);
     const size = dv.getUint32(pos + 4, true);
-    if (id === "fmt ") {
-      ok = dv.getUint16(pos + 8, true) === 1 && dv.getUint16(pos + 10, true) === 1 && dv.getUint16(pos + 22, true) === 16;
-      rate = dv.getUint32(pos + 12, true);
+    if (id === "fmt " && pos + 24 <= bytes.length) {
+      let format = dv.getUint16(pos + 8, true);
+      if (format === 0xfffe && size >= 26) format = dv.getUint16(pos + 32, true); // WAVE_FORMAT_EXTENSIBLE sub-format
+      fmt = { format, channels: dv.getUint16(pos + 10, true), rate: dv.getUint32(pos + 12, true), bits: dv.getUint16(pos + 22, true) };
     } else if (id === "data") {
-      if (!ok || rate === 0) return null;
+      if (!fmt || fmt.rate === 0 || fmt.channels < 1) return null;
+      const isInt16 = fmt.format === 1 && fmt.bits === 16;
+      const isFloat32 = fmt.format === 3 && fmt.bits === 32;
+      if (!isInt16 && !isFloat32) return null;
+      const bytesPer = fmt.bits / 8;
       const avail = Math.min(size, bytes.length - (pos + 8));
-      return { pcm: bytesToPcm(bytes, pos + 8, avail), sampleRateHz: rate };
+      const frames = Math.floor(avail / (bytesPer * fmt.channels));
+      const pcm = new Int16Array(frames);
+      for (let f = 0; f < frames; f++) {
+        let sum = 0;
+        for (let c = 0; c < fmt.channels; c++) {
+          const o = pos + 8 + (f * fmt.channels + c) * bytesPer;
+          sum += isInt16 ? dv.getInt16(o, true) : Math.max(-1, Math.min(1, dv.getFloat32(o, true))) * 32767;
+        }
+        pcm[f] = Math.round(sum / fmt.channels);
+      }
+      return { pcm, sampleRateHz: fmt.rate };
     }
     pos += 8 + size + (size % 2);
   }

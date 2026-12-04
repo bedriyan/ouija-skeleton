@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { AXES } from "./core/types.js";
-import { FakeGeminiClient, GOOD_EXTRACTION } from "./gemini/fake-client.js";
+import { FakeProvider, GOOD_EXTRACTION } from "./gemini/fake-client.js";
 import { runForge } from "./orchestrator.js";
 import { collectAssetRefs, parseRecipe, serializeRecipe, validateRecipe } from "./recipe-format.js";
 
@@ -16,7 +16,7 @@ describe("forged recipes match the runtime's recipe schema", () => {
   it("are valid, round-trip, and use distinct head directions per question", async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(movementArb, { minLength: 1, maxLength: 4 }), fc.integer({ min: 1, max: 6 }), async (movements, n) => {
-        const out = await runForge("x", new FakeGeminiClient({ extraction: { ...GOOD_EXTRACTION, movements } }), { questionCount: n });
+        const out = await runForge("x", new FakeProvider({ extraction: { ...GOOD_EXTRACTION, movements } }), { questionCount: n });
         if ("error" in out) throw new Error(out.error);
         const { recipe } = out;
         expect(validateRecipe(recipe).ok).toBe(true);
@@ -42,14 +42,14 @@ describe("forged recipes match the runtime's recipe schema", () => {
   });
 
   it("rotates the correct answer through the available head directions", async () => {
-    const out = await runForge("x", new FakeGeminiClient(), { questionCount: 4 });
+    const out = await runForge("x", new FakeProvider(), { questionCount: 4 });
     if ("error" in out) throw new Error(out.error);
     const dirs = out.recipe.questions.map((q) => q.options.find((o) => o.id === q.answer)?.direction);
     expect(new Set(dirs).size).toBe(2);
   });
 
   it("refuses an angle below the runtime minimum instead of widening it", async () => {
-    const r = await runForge("x", new FakeGeminiClient({ extraction: { ...GOOD_EXTRACTION, movements: [{ axis: "yaw", amplitudeDeg: 8, reps: 5 }] } }));
+    const r = await runForge("x", new FakeProvider({ extraction: { ...GOOD_EXTRACTION, movements: [{ axis: "yaw", amplitudeDeg: 8, reps: 5 }] } }));
     expect(r).toHaveProperty("error");
   });
 });

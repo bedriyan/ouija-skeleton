@@ -56,6 +56,17 @@ describe("validateGeminiExtraction", () => {
     expect(validateGeminiExtraction({ movements: [{ axis: "yaw", amplitudeDeg: 8 }] })).toHaveProperty("error");
   });
 
+  it("accepts theme motifs as a string or a list", () => {
+    const base = { movements: [{ axis: "yaw", amplitudeDeg: 20, reps: 5 }] };
+    const a = validateGeminiExtraction({ ...base, theme: { visualMotifs: ["world map", "compass"] } });
+    const b = validateGeminiExtraction({ ...base, theme: { visualMotifs: "globes" } });
+    const c = validateGeminiExtraction({ ...base, theme: { visualMotifs: 5 } });
+    if ("error" in a || "error" in b || "error" in c) throw new Error("unexpected");
+    expect(a.theme.visualMotifs).toBe("world map, compass");
+    expect(b.theme.visualMotifs).toBe("globes");
+    expect(c.theme.visualMotifs).toBe("gentle candlelit antique motifs");
+  });
+
   it("merges two entries on the same axis conservatively", () => {
     const r = validateGeminiExtraction({ movements: [{ axis: "yaw", amplitudeDeg: 30, reps: 5, dwellSeconds: 4 }, { axis: "yaw", amplitudeDeg: 20, reps: 5, dwellSeconds: 2 }] });
     if ("error" in r) throw new Error(r.error);

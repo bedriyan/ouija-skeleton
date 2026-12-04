@@ -76,6 +76,12 @@ function str(v: unknown, max: number): string | undefined {
   return t.length === 0 ? undefined : t.slice(0, max);
 }
 
+/** Motifs for image prompts; a model may return a string or a list of strings. */
+function motifs(v: unknown): string {
+  const text = Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").join(", ") : v;
+  return str(text, 200) ?? "gentle candlelit antique motifs";
+}
+
 function themeVariant(v: unknown, audience: Audience): ThemeVariant {
   if (v === "classic" || v === "kids" || v === "midnight") return v;
   return audience === "child" ? "kids" : "classic";
@@ -170,7 +176,7 @@ export function validateGeminiExtraction(raw: unknown): ParsedPrescription | { e
     theme: {
       title: str(theme.title, 60),
       variant: themeVariant(theme.variant, audience),
-      visualMotifs: str(theme.visualMotifs, 200) ?? "gentle candlelit antique motifs",
+      visualMotifs: motifs(theme.visualMotifs),
     },
     ambiguities,
   };

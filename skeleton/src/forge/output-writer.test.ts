@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, existsSync, rmSync, readdirSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { FakeGeminiClient } from "./gemini/fake-client.js";
+import { FakeProvider } from "./gemini/fake-client.js";
 import { runForge } from "./orchestrator.js";
 import { writeGameFolder } from "./output-writer.js";
 import { collectAssetRefs, parseRecipe } from "./recipe-format.js";
@@ -12,7 +12,7 @@ afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force
 
 describe("writeGameFolder", () => {
   it("writes recipe, log, disclaimer, and every file the recipe points to", async () => {
-    const out = await runForge("x", new FakeGeminiClient(), { questionCount: 2 });
+    const out = await runForge("x", new FakeProvider(), { questionCount: 2, ownArt: ["board"] });
     if ("error" in out) throw new Error(out.error);
     const dir = join(mkdtempSync(join(tmpdir(), "forge-")), "game");
     dirs.push(dir);
@@ -29,7 +29,7 @@ describe("writeGameFolder", () => {
   });
 
   it("refuses a non-empty folder unless forced", async () => {
-    const out = await runForge("x", new FakeGeminiClient(), { questionCount: 1 });
+    const out = await runForge("x", new FakeProvider(), { questionCount: 1 });
     if ("error" in out) throw new Error(out.error);
     const dir = mkdtempSync(join(tmpdir(), "forge-"));
     dirs.push(dir);

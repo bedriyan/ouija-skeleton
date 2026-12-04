@@ -101,6 +101,20 @@ describe("parseGeminiQuestions", () => {
   it("never throws on arbitrary JSON", () => {
     fc.assert(fc.property(fc.jsonValue(), (v) => Array.isArray(parseGeminiQuestions(v))));
   });
+  it("reads the flat correct/wrong shape, with the key always first", () => {
+    const [q] = parseGeminiQuestions({ questions: [{ text: "t", correct: "Venice", wrong: ["Rome", "Paris"], hint: "h", correctReaction: "c", wrongReaction: "w" }] });
+    expect(q?.options).toEqual(["Venice", "Rome", "Paris"]);
+    expect(q?.correctIndices).toEqual([0]);
+  });
+  it("unwraps a list the model wrapped in an array, and a bare list", () => {
+    const one = { text: "t", correct: "a", wrong: ["b"], hint: "h", correctReaction: "c", wrongReaction: "w" };
+    expect(parseGeminiQuestions([{ questions: [one] }])).toHaveLength(1);
+    expect(parseGeminiQuestions([one, one])).toHaveLength(2);
+  });
+  it("a wrong answer that repeats the correct one is caught as a duplicate", () => {
+    const [q] = parseGeminiQuestions({ questions: [{ text: "t", correct: "Paris", wrong: ["paris", "Rome"], hint: "h", correctReaction: "c", wrongReaction: "w" }] });
+    expect(validateQuestionCandidate(q as QuestionCandidate)).toEqual({ ok: false, reason: "duplicate-options" });
+  });
   it("flags correct options by isCorrect", () => {
     const [q] = parseGeminiQuestions({ questions: [{ text: "t", options: [{ text: "a", isCorrect: false }, { text: "b", isCorrect: true }], hint: "h", correctReaction: "c", wrongReaction: "w" }] });
     expect(q?.correctIndices).toEqual([1]);

@@ -16,7 +16,7 @@ At merge: delete the body of `recipe-format.ts` and replace it with
 | Shortest prescribed hold (the format has one hold time) | `dwellSeconds` |
 | Question, hint, correct and wrong reaction text | `prompt`, `hint`, `onCorrect`, `onWrong` lines |
 | Voice file passed its checks | line `audio` path. Absent: the player speaks the line with speech synthesis |
-| Image passed the judge | `images.<slot>`. Absent: the player's bundled art |
+| Shared scene art copied from `skeleton/assets/`, or own art that passed the check | `images.<slot>`. Absent: the player's bundled art |
 | Ambiguity resolved conservatively, angle left out, merged axes | `conservativeChoices[]` |
 | Theme: `kids` for children, `midnight` for dark/horror fans, else `classic` | `theme.variant` |
 

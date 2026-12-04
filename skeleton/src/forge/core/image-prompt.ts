@@ -15,18 +15,20 @@ export interface ImageSpec {
   key: ImageKey;
   /** File stem inside images/. */
   file: string;
+  /** Folder under skeleton/assets/ holding the shared scene art for this slot. */
+  sharedDir: string;
   aspectRatio: "3:2" | "1:1";
   subject: string;
 }
 
 export const IMAGE_SPECS: readonly ImageSpec[] = [
-  { key: "board", file: "board", aspectRatio: "3:2", subject: "A blank wooden Ouija board seen from directly above, filling the whole frame, ornate carved border, aged brass corners, empty surface" },
-  { key: "cover", file: "cover", aspectRatio: "3:2", subject: "A cozy cover scene: a friendly little ghost hovering beside a blank old wooden Ouija board by candlelight, inviting and playful" },
-  { key: "planchette", file: "planchette", aspectRatio: "1:1", subject: "A single small wooden Ouija planchette with a round clear glass window in the middle, seen from above, centered on a plain dark background" },
-  { key: "ghostCalm", file: "ghost-calm", aspectRatio: "1:1", subject: "A rounded friendly little ghost with big soft eyes and a calm gentle smile, floating, centered on a plain dark background" },
-  { key: "ghostHappy", file: "ghost-happy", aspectRatio: "1:1", subject: "A rounded friendly little ghost with big soft eyes, cheering with a big happy smile and tiny raised arms, centered on a plain dark background" },
-  { key: "ghostOops", file: "ghost-oops", aspectRatio: "1:1", subject: "A rounded friendly little ghost with big soft eyes and a sheepish kind smile, tilting its head as if saying nevermind, centered on a plain dark background" },
-  { key: "ghostSlow", file: "ghost-slow", aspectRatio: "1:1", subject: "A rounded friendly little ghost with big soft eyes, one hand raised in a gentle slow-down gesture, soft reassuring smile, centered on a plain dark background" },
+  { key: "board", sharedDir: "board-top", file: "board", aspectRatio: "3:2", subject: "A blank wooden Ouija board seen from directly above, filling the whole frame, ornate carved border, aged brass corners, empty surface" },
+  { key: "cover", sharedDir: "cover", file: "cover", aspectRatio: "3:2", subject: "A cozy cover scene: a friendly little ghost hovering beside a blank old wooden Ouija board by candlelight, inviting and playful" },
+  { key: "planchette", sharedDir: "planchette", file: "planchette", aspectRatio: "1:1", subject: "A single small wooden Ouija planchette with a round clear glass window in the middle, seen from above, centered on a plain dark background" },
+  { key: "ghostCalm", sharedDir: "ghost-calm", file: "ghost-calm", aspectRatio: "1:1", subject: "A rounded friendly little ghost with big soft eyes and a calm gentle smile, floating, centered on a plain dark background" },
+  { key: "ghostHappy", sharedDir: "ghost-happy", file: "ghost-happy", aspectRatio: "1:1", subject: "A rounded friendly little ghost with big soft eyes, cheering with a big happy smile and tiny raised arms, centered on a plain dark background" },
+  { key: "ghostOops", sharedDir: "ghost-oops", file: "ghost-oops", aspectRatio: "1:1", subject: "A rounded friendly little ghost with big soft eyes and a sheepish kind smile, tilting its head as if saying nevermind, centered on a plain dark background" },
+  { key: "ghostSlow", sharedDir: "ghost-slow", file: "ghost-slow", aspectRatio: "1:1", subject: "A rounded friendly little ghost with big soft eyes, one hand raised in a gentle slow-down gesture, soft reassuring smile, centered on a plain dark background" },
 ];
 
 export function buildImagePrompt(subject: string, themeMotifs: string): string {

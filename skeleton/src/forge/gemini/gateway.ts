@@ -1,7 +1,8 @@
 /**
- * The only code in the repo that talks to Gemini and the only code that reads
- * GEMINI_API_KEY. Self-contained so it deploys as a single Vercel function
- * with `skeleton/server` as the project root.
+ * Optional Gemini provider (`--provider gemini`). The only code that talks to
+ * Gemini and the only code that reads GEMINI_API_KEY. It runs inside the CLI
+ * on the developer's machine. It is NOT a deployed function: the live site
+ * never calls it and needs no key.
  *
  * Never logs the key, request bodies, or Gemini response bodies.
  */
@@ -21,7 +22,7 @@ export type GatewayRequest =
 type ImageMime = "image/png" | "image/jpeg" | "image/webp";
 const IMAGE_MIMES: readonly string[] = ["image/png", "image/jpeg", "image/webp"];
 
-type ErrorCode = "bad-request" | "missing-key" | "key-rejected" | "billing" | "upstream-error" | "empty-result" | "method-not-allowed" | "unauthorized";
+type ErrorCode = "bad-request" | "missing-key" | "key-rejected" | "billing" | "upstream-error" | "empty-result" | "method-not-allowed";
 
 function fail(status: number, code: ErrorCode, message: string): Response {
   return Response.json({ error: { code, message } }, { status });
@@ -90,9 +91,6 @@ export async function handle(request: Request): Promise<Response> {
   if (request.method !== "POST") return fail(405, "method-not-allowed", "POST only");
 
   const e = env();
-  const token = e.FORGE_GATEWAY_TOKEN;
-  if (token && request.headers.get("x-forge-token") !== token) return fail(401, "unauthorized", "missing or wrong gateway token");
-
   const apiKey = e.GEMINI_API_KEY;
   if (!apiKey) return fail(503, "missing-key", "GEMINI_API_KEY is not configured on the server");
 

@@ -124,25 +124,30 @@ export function axisOfMovement(movements: readonly Movement[], index: number): A
 }
 
 /**
- * Turn Gemini's JSON into candidates (not yet validated). Each question is
- * `{ text, options: [{ text, isCorrect }], hint, correctReaction, wrongReaction }`.
+ * Turn a model's JSON into candidates (not yet validated). Two shapes are accepted:
+ *  - `{ text, correct, wrong: [..], hint, correctReaction, wrongReaction }` (what the forge asks for)
+ *  - `{ text, options: [{ text, isCorrect }], ... }`
+ * The list may be `{ questions: [...] }`, a bare array, or an array holding that object.
  */
 export function parseGeminiQuestions(raw: unknown): QuestionCandidate[] {
-  if (typeof raw !== "object" || raw === null) return [];
-  const list = (raw as Record<string, unknown>).questions;
-  if (!Array.isArray(list)) return [];
+  const list = questionList(raw);
   const s = (v: unknown): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
   const out: QuestionCandidate[] = [];
   for (const q of list) {
     if (typeof q !== "object" || q === null) continue;
     const o = q as Record<string, unknown>;
-    const opts = Array.isArray(o.options) ? o.options : [];
-    const options: string[] = [];
-    const correctIndices: number[] = [];
-    for (const [i, opt] of opts.entries()) {
-      const oo: Record<string, unknown> = typeof opt === "object" && opt !== null ? (opt as Record<string, unknown>) : { text: opt };
-      options.push(s(oo.text));
-      if (oo.isCorrect === true) correctIndices.push(i);
+    let options: string[] = [];
+    let correctIndices: number[] = [];
+    if (typeof o.correct === "string") {
+      options = [s(o.correct), ...(Array.isArray(o.wrong) ? o.wrong.map(s) : [])];
+      correctIndices = [0];
+    } else {
+      const opts = Array.isArray(o.options) ? o.options : [];
+      for (const [i, opt] of opts.entries()) {
+        const oo: Record<string, unknown> = typeof opt === "object" && opt !== null ? (opt as Record<string, unknown>) : { text: opt };
+        options.push(s(oo.text));
+        if (oo.isCorrect === true) correctIndices.push(i);
+      }
     }
     out.push({
       text: s(o.text),
@@ -154,4 +159,16 @@ export function parseGeminiQuestions(raw: unknown): QuestionCandidate[] {
     });
   }
   return out;
+}
+
+function questionList(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) {
+    if (raw.length > 0 && raw.every((x) => typeof x === "object" && x !== null && "questions" in x)) return raw.flatMap(questionList);
+    return raw;
+  }
+  if (typeof raw === "object" && raw !== null) {
+    const list = (raw as Record<string, unknown>).questions;
+    if (Array.isArray(list)) return list;
+  }
+  return [];
 }

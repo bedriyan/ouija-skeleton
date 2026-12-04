@@ -1,6 +1,6 @@
 /** Test double. Never imported by production code. */
 import { FatalForgeError } from "../core/errors.js";
-import type { GeminiClient, GeneratedImage } from "./client.js";
+import type { ForgeProvider, GeneratedImage, JsonTask, SpeechKind } from "../provider.js";
 
 export interface FakeOptions {
   extraction?: unknown;
@@ -11,6 +11,8 @@ export interface FakeOptions {
   failSpeech?: (call: number) => boolean;
   /** Override transcript for a spoken text. */
   transcript?: (spoken: string, call: number) => string;
+  /** Answer a verify prompt. Default: the options whose text starts with "Right". */
+  verify?: (prompt: string, call: number) => unknown;
   fatal?: boolean;
 }
 
@@ -46,15 +48,24 @@ export function tonePcm(seconds = 1, rate = 24000, fade = true): Int16Array {
   return pcm;
 }
 
-export class FakeGeminiClient implements GeminiClient {
-  calls = { text: 0, image: 0, judge: 0, speech: 0, transcribe: 0 };
+export class FakeProvider implements ForgeProvider {
+  readonly name = "fake";
+  /** Every speech request, in order. */
+  spoken: { text: string; kind: SpeechKind }[] = [];
+  calls = { text: 0, image: 0, judge: 0, speech: 0, transcribe: 0, verify: 0 };
   private lastSpoken = "";
   constructor(private readonly o: FakeOptions = {}) {}
 
-  async generateStructuredJson({ prompt }: { prompt: string }): Promise<unknown> {
+  async generateStructuredJson({ prompt, task }: { prompt: string; task: JsonTask }): Promise<unknown> {
     if (this.o.fatal) throw new FatalForgeError("no key");
+    if (task === "verify") {
+      this.calls.verify++;
+      if (this.o.verify) return this.o.verify(prompt, this.calls.verify);
+      const letters = [...prompt.matchAll(/^([A-D])\) (.*)$/gm)].filter((m) => (m[2] as string).startsWith("Right")).map((m) => m[1]);
+      return { correct: letters.length ? letters : ["A"] };
+    }
     this.calls.text++;
-    if (prompt.includes("EXTRACT")) return this.o.extraction ?? GOOD_EXTRACTION;
+    if (task === "extract") return this.o.extraction ?? GOOD_EXTRACTION;
     const count = Number(/COUNT=(\d+)/.exec(prompt)?.[1] ?? "1");
     return this.o.questions ? this.o.questions(count, this.calls.text) : goodQuestions(count);
   }
@@ -67,8 +78,9 @@ export class FakeGeminiClient implements GeminiClient {
     this.calls.judge++;
     return this.o.failJudge?.(this.calls.judge) ? { passed: false, reason: "blurry" } : { passed: true, reason: "ok" };
   }
-  async synthesizeSpeech({ text }: { text: string }): Promise<{ pcm: Int16Array; sampleRateHz: number }> {
+  async synthesizeSpeech({ text, kind }: { text: string; kind: SpeechKind }): Promise<{ pcm: Int16Array; sampleRateHz: number }> {
     this.calls.speech++;
+    this.spoken.push({ text, kind });
     if (this.o.failSpeech?.(this.calls.speech)) return { pcm: new Int16Array(24000), sampleRateHz: 24000 };
     this.lastSpoken = text;
     return { pcm: tonePcm(), sampleRateHz: 24000 };

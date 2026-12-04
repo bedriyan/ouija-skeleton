@@ -1,20 +1,20 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { FatalForgeError } from "./core/errors.js";
-import { FakeGeminiClient, goodQuestions } from "./gemini/fake-client.js";
-import { runForge } from "./orchestrator.js";
+import { FakeProvider, goodQuestions } from "./gemini/fake-client.js";
+import { runForge, type ForgeOptions } from "./orchestrator.js";
 import { validateRecipe } from "./recipe-format.js";
 
-async function forge(o: ConstructorParameters<typeof FakeGeminiClient>[0] = {}, questionCount = 2) {
-  const client = new FakeGeminiClient(o);
-  const r = await runForge("test prescription", client, { questionCount });
+async function forge(o: ConstructorParameters<typeof FakeProvider>[0] = {}, questionCount = 2, extra: Partial<ForgeOptions> = {}) {
+  const client = new FakeProvider(o);
+  const r = await runForge("test prescription", client, { questionCount, ...extra });
   if ("error" in r) throw new Error(r.error);
   return { r, client };
 }
 
 describe("runForge with a fake Gemini", () => {
   it("produces a valid, fully accepted game when everything passes", async () => {
-    const { r } = await forge();
+    const { r } = await forge({}, 2, { ownArt: ["board"] });
     expect(validateRecipe(r.recipe).ok).toBe(true);
     expect(r.log.summary).toMatchObject({ rejectedAttempts: 0, fellBack: 0 });
     expect(r.recipe.questions).toHaveLength(2);
@@ -60,19 +60,59 @@ describe("runForge with a fake Gemini", () => {
     expect(r.log.summary.fellBack).toBe(4);
   });
 
-  it("leaves image slots empty (player's bundled art) when images keep failing", async () => {
-    const { r } = await forge({ failJudge: () => true });
+  it("leaves image slots empty (player's bundled art) when own art keeps failing and there is no shared art", async () => {
+    const { r } = await forge({ failJudge: () => true }, 2, { ownArt: ["board", "planchette"] });
     expect(r.recipe.images).toEqual({});
+    expect(r.log.results.filter((x) => x.stage === "image").every((x) => x.final === "fell-back")).toBe(true);
     expect(r.log.rejections.some((e) => e.stage === "image" && e.reason.startsWith("judge:"))).toBe(true);
   });
 
+  it("by default paints nothing and copies the skeleton's shared art", async () => {
+    const shared = (slot: { sharedDir: string }) => (slot.sharedDir === "board-top" ? { bytes: new Uint8Array([7]), ext: "png" } : null);
+    const { r, client } = await forge({}, 2, { sharedArt: shared });
+    expect(client.calls.image).toBe(0);
+    expect(r.recipe.images).toEqual({ board: "images/board.png" });
+    expect(r.files.get("images/board.png")).toEqual(new Uint8Array([7]));
+    expect(r.log.results.some((x) => x.stage === "image")).toBe(false);
+  });
+
+  it("paints only the requested slots, and uses shared art when painting fails", async () => {
+    const shared = (slot: { sharedDir: string }) => (slot.sharedDir === "board-top" ? { bytes: new Uint8Array([7]), ext: "png" } : null);
+    const { r, client } = await forge({ failJudge: () => true }, 2, { ownArt: ["board"], sharedArt: shared });
+    expect(client.calls.image).toBe(3);
+    expect(r.recipe.images).toEqual({ board: "images/board.png" });
+    expect(r.files.get("images/board.png")).toEqual(new Uint8Array([7]));
+  });
+
+  it("voices each line with its own kind, and the same voice settings for all", async () => {
+    const { client } = await forge({}, 1);
+    expect(client.spoken.map((s) => s.kind)).toEqual(["question", "hint", "correct", "wrong"]);
+  });
+
+  it("rejects a question when the second-pass check disagrees with the key, and logs why", async () => {
+    const { r } = await forge({ verify: (_p, call) => (call === 1 ? { correct: ["B"] } : call === 2 ? { correct: ["A", "B"] } : call === 3 ? { correct: [] } : { correct: ["A"] }) }, 1);
+    const reasons = r.log.rejections.filter((e) => e.stage === "question").map((e) => e.reason);
+    expect(reasons).toEqual([
+      "verifier picked B but key says A",
+      "verifier found 2 correct options (A, B); key says A",
+      "verifier found no correct option (key says A)",
+    ]);
+    expect(r.log.results.find((x) => x.itemId === "q1")?.final).toBe("fell-back");
+  });
+
+  it("treats an unusable verifier reply as a rejection", async () => {
+    const { r } = await forge({ verify: (_p, call) => (call === 1 ? "nonsense" : { correct: ["A"] }) }, 1);
+    expect(r.log.rejections[0]?.reason).toBe("verifier gave no usable answer");
+    expect(r.log.results.find((x) => x.itemId === "q1")?.final).toBe("accepted");
+  });
+
   it("aborts with a plain error when no movement can be read", async () => {
-    const r = await runForge("walk around", new FakeGeminiClient({ extraction: { movements: [] } }));
+    const r = await runForge("walk around", new FakeProvider({ extraction: { movements: [] } }));
     expect(r).toHaveProperty("error");
   });
 
   it("propagates fatal (key) errors instead of burning retries", async () => {
-    await expect(runForge("x", new FakeGeminiClient({ fatal: true }))).rejects.toBeInstanceOf(FatalForgeError);
+    await expect(runForge("x", new FakeProvider({ fatal: true }))).rejects.toBeInstanceOf(FatalForgeError);
   });
 
   it("always completes with a valid recipe, however the network misbehaves", async () => {
