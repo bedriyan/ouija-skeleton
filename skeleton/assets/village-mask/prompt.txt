@@ -1,0 +1,19 @@
+village-mask (flat-colour mask of village-dusk, used only to cut layers; also fits village-night)
+
+Prompt:
+Edit this image into a flat colour-coded segmentation map with exactly the same composition, camera, framing and object positions, sizes and outlines. Pure flat solid colours only, no shading, no texture, no gradients, no lighting, no shadows, no glow, no mist, no reflections, hard clean edges. The whole background is solid pure black. The cobblestone ground, the base of the diorama, the pumpkins, paths, fences, trees and every small prop are one single solid mid grey. The large flat spirit board floor in the middle of the square is solid pure white. The lighthouse on the left, the whole building, is solid pure green. The crooked manor house on the right, the whole building with its roof, is solid pure blue. The clock tower at the back, the whole tower, is solid pure yellow. The cemetery gate at the front, including its posts and its two hanging lanterns, is solid pure magenta. Each of the four freestanding lanterns on posts around the board, the post and the lantern, is solid pure cyan. No letters, no numbers, no text.
+
+Model: klein (FLUX 3 Image Klein), edit mode
+Size: 1536x1024
+Steps: 16 (tool default)
+Seed: 3131
+Reference: skeleton/assets/village-dusk/image.png
+
+Notes:
+Colour legend is in skeleton/assets/village-layers/village-spec.json.
+Pipeline input only for skeleton/scripts/cut_scene.py; never shown in a game.
+The result is shaded rather than flat: colours drift up to ~30 degrees in hue,
+landmarks come back in fragments, and the lanterns are a pale cyan. The spec's
+maskTolerance, mergeGap and the lantern's own tolerance handle this.
+A second, lantern-only mask edit was tried and discarded: it painted the
+lighthouse, clock tower and gate posts cyan instead of the lanterns.

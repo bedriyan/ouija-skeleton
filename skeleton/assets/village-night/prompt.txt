@@ -1,0 +1,10 @@
+village-night (night relight of village-dusk: identical geometry, for the question rounds)
+
+Prompt:
+Relight this exact image at night. Keep everything else exactly the same: the same camera, framing, composition, every building, the spirit board floor, every lantern, pumpkin and stone in exactly the same position, size and shape. Only change the lighting and the sky colour. The plain seamless studio background becomes a deep midnight navy blue, still flat and plain. Cool soft moonlight from the upper left with gentle soft shadows. All windows glow warmer and brighter amber, the lanterns glow with small warm flames and cast soft warm pools of light on the cobblestones, the carved pumpkins glow softly from inside. The light low mist is slightly more visible and faintly blue. Still a clean, tasteful studio photo of a hand-made isometric miniature diorama, sharp focus, calm and premium, not gloomy. Do not add or remove any object. No people, no figures, no faces, no ghosts, no text, no letters, no numbers, no gore.
+
+Model: klein (FLUX 3 Image Klein), edit mode
+Size: 1536x1024
+Steps: 16 (tool default)
+Seed: 3131
+Reference: skeleton/assets/village-dusk/image.png

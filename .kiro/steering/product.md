@@ -12,17 +12,32 @@ Two users, and neither of them is us:
   ("gentle left and right turns, hold 3 seconds, 10 reps, no extension") plus
   the patient's interests ("loves horror movies and cats"). They get a
   complete, playable game generated from that input.
-- **The patient** (adult or child) plays a cute-spooky Ouija trivia game in
-  the browser and answers every question by making the prescribed head
-  movements, within their calibrated safe range.
+- **The patient** (adult or child) plays a calm, Halloween-themed Ouija
+  trivia game in the browser and answers every question by making the
+  prescribed head movements, within their calibrated safe range.
 
 ## The problem
 
-People quit their home neck-exercise programs because the exercises are
-boring. Reps of plain rotations have nothing to look at and no reason to
-continue. The Ouija skeleton turns the same movements into a game with a
-planchette, questions, and ghosts that cheer the player on, so the
-prescription gets done without feeling like a prescription.
+Many people don't keep up their home exercise programmes, and patients ask
+for programmes that are more engaging and give them feedback. (For example,
+a systematic review of eHealth-supported home exercise for knee
+osteoarthritis reports that patients name a lack of motivation, feedback and
+personal contact as the main barriers to doing their home exercises: Schäfer
+et al., J Med Internet Res 2018;20(4):e152, https://www.jmir.org/2018/4/e152/.)
+The Ouija skeleton puts the same prescribed movements into a short game:
+every answer is a head movement, and the planchette and the ghost respond to
+it straight away. We don't claim it improves adherence or outcomes; only that
+it is a more engaging way to do the prescribed movements.
+
+## The look and feel
+
+- Calm, clean and premium: a modern web app over one isometric miniature
+  diorama (a haunted village square at dusk, the spirit board as its floor),
+  with a simple rounded UI, big crisp type, one accent colour and lots of
+  space.
+- Halloween comes from the palette and the props (dusk blue, warm lit
+  windows, pumpkins, lanterns, mist), not from scares. Not childish, not
+  gloomy, never gory. Art direction details live in the make-art skill.
 
 ## Never a medical device
 

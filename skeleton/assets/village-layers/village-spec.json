@@ -1,0 +1,22 @@
+{
+  "name": "village-square",
+  "minAreaFraction": 0.0002,
+  "maskTolerance": { "minSat": 0.25, "minValue": 0.1, "maxHueDist": 35 },
+  "glow": [255, 196, 120],
+  "ignore": {
+    "background": [0, 0, 0],
+    "ground-and-props": [128, 128, 128]
+  },
+  "pieces": [
+    { "id": "board-floor", "role": "board", "colour": [255, 255, 255], "z": 5, "feather": 1.5, "mergeGap": 4 },
+    { "id": "landmark-back", "role": "answer-top", "colour": [255, 255, 0], "z": 8, "feather": 1.5, "mergeGap": 18, "pad": 36, "lit": true, "glowRadius": 14, "litGain": 1.15, "litTint": 0.12 },
+    { "id": "landmark-left", "role": "answer-left", "colour": [0, 255, 0], "z": 10, "feather": 1.5, "mergeGap": 26, "pad": 36, "lit": true, "glowRadius": 14, "litGain": 1.15, "litTint": 0.12 },
+    { "id": "landmark-right", "role": "answer-right", "colour": [0, 0, 255], "z": 10, "feather": 1.5, "mergeGap": 18, "pad": 36, "lit": true, "glowRadius": 14, "litGain": 1.15, "litTint": 0.12 },
+    { "id": "landmark-front", "role": "answer-bottom", "colour": [255, 0, 255], "z": 12, "feather": 1.5, "mergeGap": 18, "pad": 36, "lit": true, "glowRadius": 14, "litGain": 1.15, "litTint": 0.12 },
+    { "id": "lantern", "role": "lantern", "colour": [0, 255, 255],
+      "tolerance": { "minSat": 0.08, "minValue": 0.55, "maxHueDist": 30 },
+      "exclude": ["landmark-back", "landmark-left", "landmark-right", "landmark-front"],
+      "count": 5, "minArea": 60, "z": 20, "feather": 1.5, "mergeGap": 3, "pad": 12,
+      "growBright": { "px": 10, "minValue": 225 } }
+  ]
+}
