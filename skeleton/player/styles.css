@@ -239,23 +239,26 @@ button { font: inherit; color: inherit; }
 
 /* A safety pause: one calm line over the dimmed, frozen scene. */
 .soft-pause {
+  /* Its own spot: the question line's band at the top, which it replaces while paused. Never over the answers. */
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: 35;
   margin: 0;
-  display: grid;
-  place-items: center;
-  padding: 0 10vw;
+  padding: clamp(14px, 2.4vmin, 28px) clamp(100px, 15vw, 300px) clamp(40px, 6vmin, 70px);
   text-align: center;
-  font-size: clamp(1.8rem, 3.4vw, 3rem);
+  font-size: clamp(1.3rem, 2.4vw, 2rem);
   font-weight: 600;
   letter-spacing: -0.015em;
-  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.7);
-  background: rgba(6, 8, 13, 0.35);
+  color: var(--accent-solid);
+  background: linear-gradient(rgba(6, 8, 13, 0.9), rgba(6, 8, 13, 0.55) 60%, transparent);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.6s var(--ease);
 }
+.paused .qline { opacity: 0; }
+.paused .pins { opacity: 0.35; }
 .soft-pause.show { opacity: 1; }
 
 /* ---------- onboarding ---------- */

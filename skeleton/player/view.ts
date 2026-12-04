@@ -250,47 +250,38 @@ export class BoardView implements GameView {
   }
 
   /**
-   * Fill the screen with the scene (cover), but never crop a landmark: if the
-   * landmarks would not fit, zoom out just enough. The board centre sits in
-   * the middle of the screen when it can.
+   * Fit the whole village (board and every landmark) into the space below the
+   * question line, slightly smaller than that space and centred in it.
    */
   private fit(): void {
     const W = this.app.clientWidth;
     const H = this.app.clientHeight;
     if (W === 0 || H === 0) return;
     const a = this.scene.aspect;
-    const top = H * 0.06;
-    const bottom = H * 0.02;
-    const mx = W * 0.02;
-    let w: number;
+    // The village sits in the space between the question line and the bottom
+    // edge, a little smaller than that space, so no text covers a landmark.
+    const qBottom = this.qline.offsetHeight > 0 ? this.qline.offsetHeight * 0.7 : H * 0.12;
+    const top = Math.max(H * 0.12, qBottom);
+    const bottom = H * 0.06;
+    const mx = W * 0.04;
     let bb = { x0: 0.3, x1: 0.7, y0: 0.3, y1: 0.7 };
     if (this.scene.kind === "cut") {
-      // What must stay on screen: the board, and the body of each landmark
-      // (where its label sits). The top of a tall tower may go off the edge.
+      // Everything that must stay clear: the board and every landmark, whole.
       const spots = [...this.spots.values()].map((s) => s.layer);
       const b0 = this.scene.board;
-      const xs0 = [...spots.map((b) => b.x + 0.1 * b.w), ...(b0 ? [b0.x] : [])];
-      const xs1 = [...spots.map((b) => b.x + 0.9 * b.w), ...(b0 ? [b0.x + b0.w] : [])];
-      const ys0 = [...spots.map((b) => b.y + 0.35 * b.h), ...(b0 ? [b0.y] : [])];
-      const ys1 = [...spots.map((b) => b.y + 0.9 * b.h), ...(b0 ? [b0.y + b0.h] : [])];
+      const xs0 = [...spots.map((b) => b.x), ...(b0 ? [b0.x] : [])];
+      const xs1 = [...spots.map((b) => b.x + b.w), ...(b0 ? [b0.x + b0.w] : [])];
+      const ys0 = [...spots.map((b) => b.y), ...(b0 ? [b0.y] : [])];
+      const ys1 = [...spots.map((b) => b.y + b.h), ...(b0 ? [b0.y + b0.h] : [])];
       bb = { x0: Math.min(...xs0) / 100, x1: Math.max(...xs1) / 100, y0: Math.min(...ys0) / 100, y1: Math.max(...ys1) / 100 };
-      const cover = Math.max(W, H * a);
-      const fitW = (W - 2 * mx) / (bb.x1 - bb.x0);
-      const fitH = ((H - top - bottom) / (bb.y1 - bb.y0)) * a;
-      w = Math.min(cover, fitW, fitH);
-    } else {
-      w = Math.min(W * 0.92, (H - top - bottom) * a * 0.92);
     }
+    const fitW = (W - 2 * mx) / (bb.x1 - bb.x0);
+    const fitH = ((H - top - bottom) / (bb.y1 - bb.y0)) * a;
+    const w = Math.min(fitW, fitH) * 0.94;
     const h = w / a;
-    const centre = this.scene.board ? { x: (this.scene.board.x + this.scene.board.w / 2) / 100, y: (this.scene.board.y + this.scene.board.h / 2) / 100 } : { x: 0.5, y: 0.5 };
-    const clamp = (v: number, lo: number, hi: number): number => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
-    let left = W / 2 - centre.x * w;
-    let topPx = top + (H - top - bottom) / 2 - centre.y * h;
-    // Cover the screen where possible, then make sure every landmark is visible.
-    if (w >= W) left = clamp(left, W - w, 0);
-    if (h >= H) topPx = clamp(topPx, H - h, 0);
-    left = clamp(left, mx - bb.x0 * w, W - mx - bb.x1 * w);
-    topPx = clamp(topPx, top - bb.y0 * h, H - bottom - bb.y1 * h);
+    // Centre the landmarks' box in the free space.
+    const left = W / 2 - ((bb.x0 + bb.x1) / 2) * w;
+    const topPx = top + (H - top - bottom) / 2 - ((bb.y0 + bb.y1) / 2) * h;
     this.stage.style.width = `${w}px`;
     this.stage.style.height = `${h}px`;
     this.stage.style.left = `${left}px`;
