@@ -301,3 +301,23 @@ describe("F5: non-finite pose data pauses and does not poison later samples", ()
   });
 });
 
+
+describe("dropped camera frames during a hold", () => {
+  it("a short run of unreliable frames holds the dwell (no pause, no credit), and the hold still completes", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 3 }), (dropped) => {
+        const ctx = makeCtx();
+        for (let i = 0; i < 5; i++) step(ctx, NEUTRAL);
+        ctx.engine.setTargets([{ id: "right", angles: { yaw: 15, pitch: 0, roll: 0 }, zoneRadiusDeg: 6 }]);
+        for (const yaw of [3, 6, 9, 12, 15]) step(ctx, { yaw, pitch: 0, roll: 0 });
+        for (let i = 0; i < 5; i++) step(ctx, { yaw: 15, pitch: 0, roll: 0 });
+        for (let i = 0; i < dropped; i++) step(ctx, { yaw: 15, pitch: 0, roll: 0 }, 100, false);
+        expect(types(ctx, "pause")).toEqual([]);
+        expect(types(ctx, "target-selected")).toEqual([]);
+        for (let i = 0; i < 30; i++) step(ctx, { yaw: 15, pitch: 0, roll: 0 });
+        expect(types(ctx, "target-selected").length).toBe(1);
+      }),
+      { numRuns: 10 },
+    );
+  });
+});

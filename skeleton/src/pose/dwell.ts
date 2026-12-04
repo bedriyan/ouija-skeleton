@@ -62,6 +62,15 @@ export function tickDwell(st: DwellState, now: number, inZone: boolean, paused: 
   return { fill: clamp01(st.accumulatedMs / st.dwellMs), selected: false };
 }
 
+/**
+ * Hold the episode without consuming time: the accumulator is kept, but the
+ * gap is never credited (used while a few pose frames are missing).
+ */
+export function holdDwell(st: DwellState): void {
+  st.advancing = false;
+  st.lastAdvancedAt = null;
+}
+
 /** Force-clear (e.g. new target set). */
 export function resetDwell(st: DwellState): void {
   st.accumulatedMs = 0;

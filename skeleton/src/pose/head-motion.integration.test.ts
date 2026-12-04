@@ -119,7 +119,8 @@ describe("HeadMotionEngine integration", () => {
     expect(events).toContainEqual({ type: "pause", reason: "stale-pose" });
 
     // Unreliable pose pauses rather than guessing.
-    step(ctx, { yaw: 10, pitch: 0, roll: 0 }, 100, false);
+    // (A dropped frame or two only holds play; past the grace it pauses.)
+    for (let i = 0; i < 5; i++) step(ctx, { yaw: 10, pitch: 0, roll: 0 }, 100, false);
     expect(events).toContainEqual({ type: "pause", reason: "unreliable-pose" });
 
     // Fresh, reliable, slow, neutral → resume again.

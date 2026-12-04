@@ -34,7 +34,7 @@ import {
   type PlacedTarget,
   type TargetSpec,
 } from "./targeting.js";
-import { createDwell, resetDwell, tickDwell, type DwellState } from "./dwell.js";
+import { createDwell, holdDwell, resetDwell, tickDwell, type DwellState } from "./dwell.js";
 import { createJerk, feedJerk, resetJerk, type JerkState } from "./jerk.js";
 import { edgeBands, inEdgeBand, nextEdgeEvent, type EdgeBands } from "./edge-warning.js";
 import { distanceFromSpread, type PoseSource } from "./pose-source.js";
@@ -72,6 +72,8 @@ export class HeadMotionEngine {
   private readonly smoothing: SmoothingState;
   private readonly jerk: JerkState;
   private readonly dwellStates = new Map<string, DwellState>();
+  /** Time of the last reliable, finite sample (for the dropped-frame grace). */
+  private lastReliableT: number | null = null;
 
   private tickTimer: ReturnType<typeof setInterval> | null = null;
   private calibration: CalibrationState | null = null;
@@ -240,10 +242,21 @@ export class HeadMotionEngine {
       this.freeze("stale-pose");
       return;
     }
-    if (!latest.reliable || !isFiniteAngles(latest.angles)) {
+    if (!isFiniteAngles(latest.angles)) {
       this.freeze("unreliable-pose");
       return;
     }
+    if (!latest.reliable) {
+      const grace = Math.min(this.config.unreliableGraceMs, this.config.stalenessMs);
+      if (this.safetyReason === null && !this.paused && this.lastReliableT !== null && latest.t - this.lastReliableT <= grace) {
+        // A dropped frame or two: hold still, credit nothing, guess nothing.
+        for (const st of this.dwellStates.values()) holdDwell(st);
+        return;
+      }
+      this.freeze("unreliable-pose");
+      return;
+    }
+    this.lastReliableT = latest.t;
 
     const angles = smooth(this.smoothing, latest);
     const sample: SmoothedSample = {

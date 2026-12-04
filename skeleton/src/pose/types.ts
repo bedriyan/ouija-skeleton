@@ -76,6 +76,14 @@ export interface HeadMotionConfig {
     readonly resumeMs: number;
   };
   readonly dwellMs: number;
+  /**
+   * The camera drops single frames (blinks, a turned head, motion blur).
+   * Unreliable samples for up to this long after the last reliable one hold
+   * play still (nothing advances, nothing is selected, no edge cue) instead of
+   * pausing; longer, and the engine pauses as before. Never longer than
+   * `stalenessMs`. Non-finite angles always pause at once.
+   */
+  readonly unreliableGraceMs: number;
   /** Fraction of the safe range, per side, that counts as the edge band. */
   readonly edgeBandFraction: number;
   readonly prescription?: Partial<PerAxisMax>;
@@ -89,6 +97,7 @@ export const DEFAULT_CONFIG: HeadMotionConfig = {
   smoothing: { windowMs: 250, oneEuro: { minCutoff: 1.0, beta: 0.1 } },
   jerk: { velocityDegPerSec: 120, jerkDegPerSec2: 5000, neutralDeg: 5, resumeMs: 1000 },
   dwellMs: 1500,
+  unreliableGraceMs: 400,
   edgeBandFraction: 0.1,
   nominalDistanceM: 0.6,
 };
