@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tools/ouija-lab/package-lock.json
+
+      # Root workspace install (covers skeleton/ and apps/*).
+      - name: Install root dependencies
+        run: npm ci
+
+      # ouija-lab is not a workspace; it has its own lockfile.
+      - name: Install ouija-lab dependencies
+        run: npm ci
+        working-directory: tools/ouija-lab
+
+      # Includes the fast-check property tests (they run under vitest).
+      - name: Skeleton tests
+        run: npm test
+
+      - name: ouija-lab tests
+        run: npm test
+        working-directory: tools/ouija-lab
