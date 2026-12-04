@@ -1,0 +1,8 @@
+Full prompt:
+A friendly Ouija planchette, cute-spooky Halloween illustration, cozy and inviting, hand-painted texture, muted warm palette, warm candlelight glow. A heart-shaped wooden planchette pointer seen from directly above, weathered carved dark wood with soft painted details, a rounded viewing window in the middle, softly glowing with a gentle warm magical light, faint amber glow around its edges. Single centered object on a plain solid very dark neutral background, no other objects, no text, no letters, no numbers, no writing.
+
+Model: zit
+Size: 1024x1024
+Steps: 9 (tool default)
+Seed: not set
+Reference image: none
