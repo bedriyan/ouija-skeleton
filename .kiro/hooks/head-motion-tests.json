@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "head-motion-tests-on-save",
+      "description": "When head-motion code under skeleton/src/pose is saved, run the head-motion tests (including the fast-check property tests).",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)skeleton/src/pose/.+\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "npm run test --workspace skeleton -- src/pose"
+      },
+      "timeout": 180,
+      "enabled": true
+    }
+  ]
+}

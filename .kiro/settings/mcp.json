@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "ouija-lab": {
+      "command": "npx",
+      "args": ["--prefix", "tools/ouija-lab", "tsx", "tools/ouija-lab/src/index.ts"],
+      "disabled": false,
+      "autoApprove": ["check_targets", "calibrate", "simulate_game"]
+    }
+  }
+}
