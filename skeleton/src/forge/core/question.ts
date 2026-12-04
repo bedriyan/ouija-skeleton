@@ -17,7 +17,8 @@ export type RejectionReason =
   | "wrong-correct-count"
   | "option-count-out-of-range"
   | "empty-field"
-  | "text-too-long";
+  | "text-too-long"
+  | "off-topic-ghost";
 
 export function normalizeText(s: string): string {
   return s.toLowerCase().replace(/\s+/g, " ").trim();
@@ -48,6 +49,23 @@ export function validateQuestionCandidate(
   const valid = new Set(c.correctIndices.filter((i) => Number.isInteger(i) && i >= 0 && i < c.options.length));
   if (c.correctIndices.length !== 1 || valid.size !== 1) return { ok: false, reason: "wrong-correct-count" };
   return { ok: true };
+}
+
+const HOST_WORDS = /\b(ghosts?|spirits?|haunt(?:ed|ing|s)?|ouija|seance|planchette)\b/i;
+
+/**
+ * The ghost is the host, not the subject. A question about ghosts is off-topic unless the
+ * patient's interests are about ghosts, spirits or the like.
+ */
+export function isOffTopicHostTalk(c: QuestionCandidate, topics: readonly string[]): boolean {
+  if (topics.some((t) => HOST_WORDS.test(t))) return false;
+  return HOST_WORDS.test([c.text, ...c.options].join(" "));
+}
+
+/** For true/false: would accepting this answer leave one kind with more than half the slots? */
+export function breaksTrueFalseBalance(acceptedTrue: number, acceptedFalse: number, isTrue: boolean, total: number): boolean {
+  const limit = Math.ceil(total / 2);
+  return (isTrue ? acceptedTrue + 1 : acceptedFalse + 1) > limit;
 }
 
 /** True when `text` repeats a question already accepted (case/space-insensitive). */

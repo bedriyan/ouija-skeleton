@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { getFallbackQuestion } from "./fallback-content.js";
 import {
   answerSlots,
+  breaksTrueFalseBalance,
+  isOffTopicHostTalk,
   coversEveryMovementSet,
   isDuplicateQuestion,
   parseGeminiQuestions,
@@ -94,6 +96,30 @@ describe("coverage and duplicates", () => {
   it("detects duplicate question text ignoring case and spacing", () => {
     expect(isDuplicateQuestion("Who  built it?", ["who built it?"])).toBe(true);
     expect(isDuplicateQuestion("Who built it?", ["Who painted it?"])).toBe(false);
+  });
+});
+
+describe("topic and balance rules", () => {
+  const c = (text: string): QuestionCandidate => ({ text, options: ["True", "False"], correctIndices: [0], hint: "h", correctReaction: "c", wrongReaction: "w" });
+  it("flags ghost talk unless ghosts are the topic", () => {
+    expect(isOffTopicHostTalk(c("Ghosts have fur."), ["animals"])).toBe(true);
+    expect(isOffTopicHostTalk(c("Owls hunt at night."), ["animals"])).toBe(false);
+    expect(isOffTopicHostTalk(c("Ghosts have fur."), ["ghost stories"])).toBe(false);
+  });
+  it("never lets one answer kind exceed half (rounded up)", () => {
+    fc.assert(
+      fc.property(fc.array(fc.boolean(), { maxLength: 20 }), fc.integer({ min: 1, max: 10 }), (stream, total) => {
+        let t = 0;
+        let f = 0;
+        for (const isTrue of stream) {
+          if (t + f >= total) break;
+          if (breaksTrueFalseBalance(t, f, isTrue, total)) continue;
+          if (isTrue) t++;
+          else f++;
+        }
+        expect(Math.max(t, f)).toBeLessThanOrEqual(Math.ceil(total / 2));
+      }),
+    );
   });
 });
 

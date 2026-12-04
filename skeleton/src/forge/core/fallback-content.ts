@@ -11,18 +11,20 @@ const BANK: readonly Bank[] = [
   { text: "Which season comes after winter?", options: ["Autumn", "Spring", "Summer"], correctIndices: [1], hint: "Flowers start to bloom.", correctReaction: "Spring, yes!", wrongReaction: "Gently now. Another one is coming." },
 ];
 
+// Gentle animal facts: fit most children's games and are true or false beyond doubt.
 const TRUE_FALSE: readonly { text: string; answer: boolean; hint: string }[] = [
-  { text: "A cat can purr when it is happy.", answer: true, hint: "Listen for a soft rumble." },
-  { text: "The sun rises in the west.", answer: false, hint: "Think of the morning." },
-  { text: "A week has seven days.", answer: true, hint: "Count from Monday to Sunday." },
+  { text: "A cat can purr.", answer: true, hint: "Listen for a soft rumble." },
   { text: "Fish live in trees.", answer: false, hint: "Where do fish swim?" },
   { text: "Bees make honey.", answer: true, hint: "It is sweet and golden." },
-  { text: "Snow is hot.", answer: false, hint: "Think of building a snowman." },
+  { text: "Cows say meow.", answer: false, hint: "Think of a farm sound." },
+  { text: "Birds have feathers.", answer: true, hint: "Think of what helps them fly." },
+  { text: "Elephants are tiny.", answer: false, hint: "Think of their big ears." },
 ];
 
-/** A safe, generic true/false statement. */
-export function getFallbackTrueFalse(index: number): QuestionCandidate {
-  const q = TRUE_FALSE[((index % TRUE_FALSE.length) + TRUE_FALSE.length) % TRUE_FALSE.length] as (typeof TRUE_FALSE)[number];
+/** A safe, generic true/false statement; `want` picks a true or a false one to keep the game balanced. */
+export function getFallbackTrueFalse(index: number, want?: boolean): QuestionCandidate {
+  const pool = want === undefined ? TRUE_FALSE : TRUE_FALSE.filter((x) => x.answer === want);
+  const q = pool[((index % pool.length) + pool.length) % pool.length] as (typeof TRUE_FALSE)[number];
   return {
     text: q.text,
     options: ["True", "False"],

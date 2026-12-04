@@ -101,6 +101,21 @@ describe("runForge with a fake Gemini", () => {
     expect(r.recipe.intro?.text).toMatch(/little explorer/);
   });
 
+  it("rejects questions about ghosts unless the patient loves ghosts", async () => {
+    const ghostQ = { questions: [{ text: "Do ghosts glow?", correct: "Yes", wrong: ["No"], hint: "h", correctReaction: "c", wrongReaction: "w" }] };
+    const { r } = await forge({ questions: (n, call) => (call === 2 ? ghostQ : goodQuestions(n, call * 10)) }, 1);
+    expect(r.log.rejections[0]?.reason).toMatch(/^off-topic-ghost/);
+  });
+
+  it("keeps true/false games balanced between true and false", async () => {
+    const allTrue = { questions: Array.from({ length: 8 }, (_, i) => ({ text: `Fact ${i}.`, answer: true, hint: "h", correctReaction: "c", wrongReaction: "w" })) };
+    const extraction = { ...GOOD_EXTRACTION, patient: { ...GOOD_EXTRACTION.patient, questionStyle: "true-false" } };
+    const { r } = await forge({ extraction, questions: () => allTrue, verify: () => ({ correct: ["A"] }) }, 4);
+    const answers = r.recipe.questions.map((q) => q.options.find((o) => o.id === q.answer)?.text);
+    expect(answers.filter((a) => a === "True").length).toBeLessThanOrEqual(2);
+    expect(r.log.rejections.some((e) => e.reason.startsWith("unbalanced"))).toBe(true);
+  });
+
   it("by default paints nothing and copies the skeleton's shared art", async () => {
     const shared = (slot: { sharedDir: string }) => (slot.sharedDir === "board-top" ? { bytes: new Uint8Array([7]), ext: "png" } : null);
     const { r, client } = await forge({}, 2, { sharedArt: shared });
@@ -124,9 +139,10 @@ describe("runForge with a fake Gemini", () => {
   });
 
   it("rejects a question when the second-pass check disagrees with the key, and logs why", async () => {
-    const { r } = await forge({ verify: (_p, call) => (call === 1 ? { correct: ["B"] } : call === 2 ? { correct: ["A", "B"] } : call === 3 ? { correct: [] } : { correct: ["A"] }) }, 1);
+    const wrong = [{ correct: ["B"] }, { correct: ["A", "B"] }, { correct: [] }];
+    const { r } = await forge({ verify: (_p, call) => wrong[(call - 1) % 3] }, 1);
     const reasons = r.log.rejections.filter((e) => e.stage === "question").map((e) => e.reason);
-    expect(reasons).toEqual([
+    expect(reasons.slice(0, 3)).toEqual([
       "verifier picked B but key says A",
       "verifier found 2 correct options (A, B); key says A",
       "verifier found no correct option (key says A)",

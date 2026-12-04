@@ -9,7 +9,9 @@ import { hasParseableMovement, validateGeminiExtraction, type ParsedPrescription
 import {
   answerSlots,
   coversEveryMovementSet,
+  breaksTrueFalseBalance,
   isDuplicateQuestion,
+  isOffTopicHostTalk,
   parseGeminiQuestions,
   toRecipeQuestion,
   validateQuestionCandidate,
@@ -83,9 +85,10 @@ export function questionPrompt(p: ParsedPrescription, count: number, optionCount
       `Write ${count} true-or-false statements for a cozy, friendly ghost host. The player is ${level}.`,
       `Write everything in the language with BCP-47 tag "${p.interests.language}".`,
       `Patient: ${p.interests.ageDescriptor ?? "unspecified"}. Topics they love: ${p.interests.topics.join(", ") || "general gentle trivia"}.`,
+      `EVERY statement must be about these topics: ${p.interests.topics.join(", ") || "general gentle trivia"}. The ghost is only the host: never write statements about ghosts, spirits or haunting.`,
       "Rules:",
       '- Each "text" is a short statement (under 14 words), not a question, that is clearly either true or false.',
-      '- About half the statements are true and half false, in mixed order. Facts must be well established. Nothing gory or frightening.',
+      '- Half the statements are true and half are false, alternating true, false, true, false. Facts must be well established. Nothing gory or frightening.',
       '- Each statement makes exactly ONE claim, with no "and" joining two facts, and no disputed superlatives.',
       '- "answer" is true if the statement is true, false if it is false.',
       "- hint: a gentle clue that does not give the answer away.",
@@ -102,6 +105,7 @@ export function questionPrompt(p: ParsedPrescription, count: number, optionCount
     `Write ${count} trivia questions for a cozy, friendly ghost host. The player is ${level}.`,
     `Write everything in the language with BCP-47 tag "${p.interests.language}".`,
     `Patient: ${p.interests.ageDescriptor ?? "unspecified"}. Topics they love: ${p.interests.topics.join(", ") || "general gentle trivia"}.`,
+    `EVERY question must be about these topics: ${p.interests.topics.join(", ") || "general gentle trivia"}. The ghost is only the host: never write questions about ghosts, spirits or haunting.`,
     "Rules:",
     `- Each question has EXACTLY ${optionCount} answer options, EXACTLY ONE correct, all options distinct.`,
     "- Facts must be well established and true. No trick questions. Nothing gory or frightening.",
@@ -186,7 +190,7 @@ export async function runForge(
     };
     let candidates: QuestionCandidate[] = [];
     try {
-      const raw = await client.generateStructuredJson({ prompt: questionPrompt(parsed, open.length, optionCount, acceptedTexts), task: "questions" });
+      const raw = await client.generateStructuredJson({ prompt: questionPrompt(parsed, open.length + 2, optionCount, acceptedTexts), task: "questions" });
       candidates = parseGeminiQuestions(raw);
     } catch (err) {
       if (err instanceof FatalForgeError) throw err;
@@ -198,7 +202,11 @@ export async function runForge(
       if (slot === -1) break;
       const v = validateQuestionCandidate(c, optionCount);
       if (!v.ok) log(slot, v.reason);
+      else if (isOffTopicHostTalk(c, parsed.interests.topics)) log(slot, "off-topic-ghost: asks about ghosts instead of the patient's topics");
       else if (isDuplicateQuestion(c.text, acceptedTexts)) log(slot, "duplicate-question");
+      else if (trueFalse && breaksTrueFalseBalance(accepted.filter((q) => q?.correctIndices[0] === 0).length, accepted.filter((q) => q?.correctIndices[0] === 1).length, c.correctIndices[0] === 0, slotCount)) {
+        log(slot, `unbalanced: too many ${c.correctIndices[0] === 0 ? "true" : "false"} statements, need about half of each`);
+      }
       else {
         // Second pass: a model that is not shown the key must find exactly that one answer.
         say(`Double-checking question ${slot + 1}...`);
@@ -223,6 +231,8 @@ export async function runForge(
     }
     for (const s of open) if (!accepted[s] && !loggedThisAttempt.has(s)) log(s, "model returned too few usable questions");
   }
+  let trueCount = accepted.filter((q) => q?.correctIndices[0] === 0).length;
+  let falseCount = accepted.filter((q) => q?.correctIndices[0] === 1).length;
   const candidates: QuestionCandidate[] = accepted.map((q, i) => {
     const id = `q${i + 1}`;
     if (q) {
@@ -237,7 +247,11 @@ export async function runForge(
       }
     }
     results.push({ stage: "question", itemId: id, attempts: maxAttempts, final: "fell-back" });
-    return trueFalse ? getFallbackTrueFalse(i) : getFallbackQuestion(i, optionCount);
+    if (!trueFalse) return getFallbackQuestion(i, optionCount);
+    const wantTrue = trueCount <= falseCount;
+    if (wantTrue) trueCount++;
+    else falseCount++;
+    return getFallbackTrueFalse(i, wantTrue);
   });
 
   const files = new Map<string, Uint8Array>();
