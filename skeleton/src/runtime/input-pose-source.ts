@@ -53,6 +53,7 @@ export class InputPoseSource implements PoseSource {
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastT = 0;
   private cleanup: Array<() => void> = [];
+  private locked = false;
 
   constructor(private readonly clock: MonotonicClock = systemClock) {}
 
@@ -60,12 +61,14 @@ export class InputPoseSource implements PoseSource {
     if (this.timer !== null) return;
     this.lastT = this.clock.now();
     const onMove = (e: MouseEvent): void => {
+      if (this.locked) return;
       this.keys.clear();
       this.target = {
         ...pointerToAngles(e.clientX / Math.max(1, window.innerWidth), e.clientY / Math.max(1, window.innerHeight)),
       };
     };
     const onDown = (e: KeyboardEvent): void => {
+      if (this.locked) return;
       if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "q", "Q", "e", "E"].includes(e.key)) {
         this.keys.add(e.key.toLowerCase());
         e.preventDefault();
@@ -102,8 +105,24 @@ export class InputPoseSource implements PoseSource {
     return () => this.listeners.delete(cb);
   }
 
-  /** Glide the virtual head to these angles (used when an answer is clicked). */
+  /** Glide the virtual head to these angles (used when an answer is clicked). Ignored while guided. */
   aimAt(angles: HeadAngles): void {
+    if (this.locked) return;
+    this.keys.clear();
+    this.target = { ...angles };
+  }
+
+  /**
+   * Take over the virtual head (the warm-up shows each movement by itself):
+   * glide to `angles` and ignore the mouse and keys. `null` hands control back,
+   * leaving the head where it is until the player moves.
+   */
+  guide(angles: HeadAngles | null): void {
+    if (angles === null) {
+      this.locked = false;
+      return;
+    }
+    this.locked = true;
     this.keys.clear();
     this.target = { ...angles };
   }

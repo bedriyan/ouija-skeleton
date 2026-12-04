@@ -1,57 +1,137 @@
 {
   "schemaVersion": 1,
-  "title": "Spooky Pumpkin Trivia",
+  "title": "The Midnight Séance",
   "language": "en",
-  "theme": { "variant": "classic" },
+  "theme": {
+    "variant": "classic"
+  },
   "dwellSeconds": 1.5,
   "movements": [
-    { "id": "turn", "axis": "yaw", "angleDeg": 25, "reps": 6 },
-    { "id": "nod", "axis": "pitch", "angleDeg": 15, "reps": 4 }
+    {
+      "id": "turn",
+      "axis": "yaw",
+      "angleDeg": 25,
+      "reps": 6
+    },
+    {
+      "id": "nod",
+      "axis": "pitch",
+      "angleDeg": 15,
+      "reps": 4
+    }
   ],
-  "intro": { "text": "Ooooh, hello! Answer each question by turning your head toward the answer, and hold still while the ring fills." },
-  "outro": { "text": "That was spooktacular! You can rest now." },
-  "images": {
-    "board": "images/board.jpg",
-    "planchette": "images/planchette.jpg",
-    "cover": "images/cover.jpg",
-    "ghostCalm": "images/ghost-calm.jpg",
-    "ghostHappy": "images/ghost-happy.jpg",
-    "ghostOops": "images/ghost-oops.jpg",
-    "ghostSlow": "images/ghost-slow.jpg"
-  },
   "questions": [
     {
       "id": "q1",
-      "prompt": { "text": "Which animal is the classic witch's companion?" },
-      "hint": { "text": "It purrs, and it loves to sit on broomsticks." },
+      "prompt": {
+        "text": "Which writer gave us the raven that only ever said \"Nevermore\"?"
+      },
+      "hint": {
+        "text": "He also wrote of a heart that beat beneath the floorboards."
+      },
       "options": [
-        { "id": "cat", "text": "Black cat", "movement": "turn", "direction": "negative" },
-        { "id": "fish", "text": "Goldfish", "movement": "turn", "direction": "positive" }
+        {
+          "id": "poe",
+          "text": "Edgar Allan Poe",
+          "movement": "turn",
+          "direction": "negative"
+        },
+        {
+          "id": "shelley",
+          "text": "Mary Shelley",
+          "movement": "turn",
+          "direction": "positive"
+        }
       ],
-      "answer": "cat"
+      "answer": "poe",
+      "onCorrect": {
+        "text": "Correct. The raven approves, in its limited way. Return to the middle."
+      }
     },
     {
       "id": "q2",
-      "prompt": { "text": "What do people carve for Halloween?" },
-      "hint": { "text": "It's orange, and a candle glows inside it." },
+      "prompt": {
+        "text": "In which city does Bram Stoker's Count Dracula first come ashore in England?"
+      },
+      "hint": {
+        "text": "A fishing town in Yorkshire, with a ruined abbey on the cliff."
+      },
       "options": [
-        { "id": "melon", "text": "Watermelon", "movement": "turn", "direction": "negative" },
-        { "id": "pumpkin", "text": "Pumpkin", "movement": "turn", "direction": "positive" },
-        { "id": "cabbage", "text": "Cabbage", "movement": "nod", "direction": "negative" }
+        {
+          "id": "london",
+          "text": "London",
+          "movement": "turn",
+          "direction": "negative"
+        },
+        {
+          "id": "whitby",
+          "text": "Whitby",
+          "movement": "turn",
+          "direction": "positive"
+        },
+        {
+          "id": "dover",
+          "text": "Dover",
+          "movement": "nod",
+          "direction": "negative"
+        }
       ],
-      "answer": "pumpkin"
+      "answer": "whitby"
     },
     {
       "id": "q3",
-      "prompt": { "text": "Which creature sleeps hanging upside down in caves?" },
-      "hint": { "text": "It flies at night, and it has wings but no feathers." },
+      "prompt": {
+        "text": "Which planet is named after the Roman god of the underworld?"
+      },
+      "hint": {
+        "text": "It was demoted, and has been sulking in the dark ever since."
+      },
       "options": [
-        { "id": "owl", "text": "Owl", "movement": "turn", "direction": "negative" },
-        { "id": "dragonfly", "text": "Dragonfly", "movement": "turn", "direction": "positive" },
-        { "id": "bat", "text": "Bat", "movement": "nod", "direction": "positive" },
-        { "id": "penguin", "text": "Penguin", "movement": "nod", "direction": "negative" }
+        {
+          "id": "mars",
+          "text": "Mars",
+          "movement": "turn",
+          "direction": "negative"
+        },
+        {
+          "id": "neptune",
+          "text": "Neptune",
+          "movement": "turn",
+          "direction": "positive"
+        },
+        {
+          "id": "pluto",
+          "text": "Pluto",
+          "movement": "nod",
+          "direction": "positive"
+        },
+        {
+          "id": "saturn",
+          "text": "Saturn",
+          "movement": "nod",
+          "direction": "negative"
+        }
       ],
-      "answer": "bat"
+      "answer": "pluto",
+      "onWrong": {
+        "text": "Not that one. It was Pluto, small and cold and far away. Return to the middle."
+      }
     }
-  ]
+  ],
+  "intro": {
+    "text": "Three questions tonight. Answer each by turning your head toward it, and hold still while the ring fills."
+  },
+  "outro": {
+    "text": "The séance is over for tonight. Rest your neck.",
+    "audio": "audio/outro.wav"
+  },
+  "images": {
+    "cover": "images/cover.jpg"
+  },
+  "sounds": {
+    "whisper": "audio/whisper.wav",
+    "correct": "audio/correct.wav",
+    "wrong": "audio/wrong.wav",
+    "edgeWarning": "audio/edge-warning.wav"
+  }
 }

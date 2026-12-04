@@ -1,14 +1,14 @@
 /**
- * Built-in ghost lines the runtime uses when a recipe does not supply its
- * own. Voice rules (see ux-voice.md): cute, never scary, and every line
- * says what to do next. A pause is never framed as the player's failure.
+ * Built-in lines of the apparition, used when a recipe does not supply its
+ * own. Voice rules (ux-voice.md): mysterious, dry-witted, kind, and every
+ * line says what to do next. A pause is never framed as the player's failure.
  */
 
 import type { Direction, RecipeAxis } from "./recipe.js";
 
 export type PauseReason = "jerk" | "stale-pose" | "unreliable-pose" | "no-camera" | "manual";
 
-/** Short cue drawn above an answer so the player knows which way to go. */
+/** Short cue drawn with an answer so the player knows which way to go. */
 export function sideCue(axis: RecipeAxis, dir: Direction): string {
   switch (axis) {
     case "yaw":
@@ -20,7 +20,38 @@ export function sideCue(axis: RecipeAxis, dir: Direction): string {
   }
 }
 
-/** Calibration instruction for one side of an axis. */
+/** Plain name of a movement axis, for the angle readout. */
+export function axisLabel(axis: RecipeAxis): string {
+  switch (axis) {
+    case "yaw":
+      return "Turn";
+    case "pitch":
+      return "Nod";
+    case "roll":
+      return "Tilt";
+  }
+}
+
+/** Direction word for a signed angle on an axis (player's own left and right). */
+export function directionWord(axis: RecipeAxis, dir: Direction): string {
+  switch (axis) {
+    case "yaw":
+      return dir === "negative" ? "left" : "right";
+    case "pitch":
+      return dir === "negative" ? "down" : "up";
+    case "roll":
+      return dir === "negative" ? "left" : "right";
+  }
+}
+
+/** "18° right", "9° up", "0°". Whole degrees. */
+export function formatAngle(axis: RecipeAxis, value: number): string {
+  const r = Math.round(Math.abs(value));
+  if (r === 0) return "0\u00B0";
+  return `${r}\u00B0 ${directionWord(axis, value < 0 ? "negative" : "positive")}`;
+}
+
+/** Warm-up instruction for one side of an axis. */
 export function calibrationPrompt(axis: RecipeAxis, dir: Direction): string {
   switch (axis) {
     case "yaw":
@@ -29,40 +60,44 @@ export function calibrationPrompt(axis: RecipeAxis, dir: Direction): string {
         : "Now slowly turn your head to the right, only as far as is comfortable.";
     case "pitch":
       return dir === "negative"
-        ? "Gently nod your chin down, only as far as is comfortable."
-        : "Gently lift your chin up, only as far as is comfortable.";
+        ? "Gently lower your chin, only as far as is comfortable."
+        : "Gently lift your chin, only as far as is comfortable.";
     case "roll":
       return dir === "negative"
-        ? "Softly tilt your head toward your left shoulder, only as far as is comfortable."
-        : "Softly tilt your head toward your right shoulder, only as far as is comfortable.";
+        ? "Tilt your head toward your left shoulder, only as far as is comfortable."
+        : "Tilt your head toward your right shoulder, only as far as is comfortable.";
   }
 }
 
 export const LINES = {
-  welcome: "Ooooh, hello! I'm your little spirit guide. Press a button to begin and we'll warm up together.",
-  calibrationStart: "First, let's find your comfortable range. Move slowly and stop whenever you like.",
-  calibrationDone: "Lovely! The board now fits your range. Here comes the first question.",
+  welcome: "Good evening. The board has been waiting for you. Choose how you'll play, and we'll begin with a short warm-up.",
+  centre: "Sit comfortably and look at the middle of the board. Hold still a moment while I find your centre.",
+  centreRetry: "I can't find your centre yet. Face the screen, keep your face in the light, and hold still.",
+  calibrationStart: "First, the board must learn your range. Move slowly, and stop wherever it feels comfortable.",
+  reached: "That's far enough. The board has noted it.",
+  calibrationDone: "The board now knows your range. Return to the middle, and the first question will rise.",
   calibrationTooSmall:
-    "The board needs a little more room to play safely. Move a bit further, but only where it feels comfortable, and we'll try the warm-up again.",
-  rest: "Wonderful! Drift back to the middle and the next question will appear.",
-  correct: "Ooooh, yes! The spirits agree with you.",
-  wrong: "Oh, not this time, and that's perfectly fine. Drift back to the middle for the next one.",
-  edge: "Come back toward the middle, friend. Gently, gently.",
-  finished: "That was spooktacular! You can rest now. Your progress is saved on this device only.",
-  loadError: "The spirit board couldn't open this game. Check that the game folder is complete, then pick a game again.",
+    "The board needs a little more room to play safely. Move a touch further, only where it's comfortable, and we'll warm up again.",
+  holdStill: "Turn toward the answer you believe, then hold still while the ring fills.",
+  rest: "Return to the middle. The next question is on its way.",
+  correct: "Correct. The spirits are impressed, which is rare.",
+  wrong: "Not that one. The board forgives you. Return to the middle for the next question.",
+  edge: "That's the edge of your range. Ease back toward the middle.",
+  finished: "The séance is over for tonight. Rest your neck. Your progress stays on this device.",
+  loadError: "This game would not open. Check that its folder is complete, then choose a game again.",
 } as const;
 
 export function pauseLine(reason: PauseReason): string {
   switch (reason) {
     case "jerk":
-      return "Let's slow down together. Drift back toward the middle and move smoothly, then we'll carry on.";
+      return "Slowly, now. The spirits prefer a gentle pace. Ease back toward the middle and we'll carry on.";
     case "stale-pose":
     case "unreliable-pose":
-      return "I can't quite see you. Sit facing the screen with your face in the light, and we'll carry on by ourselves.";
+      return "The board has lost sight of you. Sit facing the screen, with your face in the light, and we'll carry on.";
     case "no-camera":
       return "The camera is asleep. Allow camera access in your browser, or choose \"Mouse or arrow keys\" to play without it.";
     case "manual":
-      return "Taking a rest is wise. Press Resume whenever you're ready.";
+      return "The board will wait. Press Resume when you're ready.";
   }
 }
 

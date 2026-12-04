@@ -8,6 +8,8 @@ const repoRoot = resolve(here, "../..");
 const appsDir = join(repoRoot, "apps");
 const publicGames = join(here, "public", "games");
 const wasmDir = join(repoRoot, "node_modules", "@mediapipe", "tasks-vision", "wasm");
+/** The layered séance scene cut by skeleton/scripts/cut_scene.py (scene branch). */
+const sceneDir = join(here, "..", "assets", "seance-scene-layers");
 
 const MIME: Record<string, string> = {
   ".json": "application/json",
@@ -52,6 +54,7 @@ function listGames(): Array<{ id: string; title: string; dir: string }> {
  *  - apps/<name>/ game folders at /games/<name>/...
  *  - /games/index.json (the list of games)
  *  - the MediaPipe wasm at /mediapipe/wasm/ (kept out of git)
+ *  - the layered scene at /scene/ (only once its scene.json exists)
  */
 function playerAssets(): Plugin {
   const serve = (root: string, rel: string, res: import("node:http").ServerResponse): boolean => {
@@ -72,6 +75,13 @@ function playerAssets(): Plugin {
           return;
         }
         if (url.startsWith("/mediapipe/wasm/") && serve(wasmDir, url.slice("/mediapipe/wasm/".length), res)) return;
+        if (url.startsWith("/scene/") && serve(sceneDir, url.slice("/scene/".length), res)) return;
+        if (url === "/scene/scene.json") {
+          // No cut set yet: the player uses its fallback scene.
+          res.setHeader("Content-Type", "application/json");
+          res.end("null");
+          return;
+        }
         const m = /^\/games\/([^/]+)\/(.+)$/.exec(url);
         if (m && m[1] && m[2] && existsSync(join(appsDir, m[1])) && serve(join(appsDir, m[1]), m[2], res)) return;
         next();
@@ -86,6 +96,11 @@ function playerAssets(): Plugin {
       }
       writeFileSync(join(out, "games", "index.json"), JSON.stringify(games.map(({ id, title }) => ({ id, title }))));
       if (existsSync(wasmDir)) cpSync(wasmDir, join(out, "mediapipe", "wasm"), { recursive: true });
+      if (existsSync(join(sceneDir, "scene.json"))) cpSync(sceneDir, join(out, "scene"), { recursive: true });
+      else {
+        mkdirSync(join(out, "scene"), { recursive: true });
+        writeFileSync(join(out, "scene", "scene.json"), "null");
+      }
     },
   };
 }

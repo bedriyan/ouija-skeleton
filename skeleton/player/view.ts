@@ -1,32 +1,28 @@
 /**
- * BoardView: the DOM for the spirit board. It only draws. Positions come in
- * as normalized board points (derived from head angles in degrees); the
- * pixel math here is a rendering detail. All text is real text.
+ * BoardView: the DOM for the séance scene. It only draws.
+ *
+ * The scene is a stack of layers (see src/runtime/scene.ts): a base image,
+ * answer spots, a planchette, candles and an apparition, each placed in
+ * percent of the scene and shifted a little with the player's head
+ * (parallax). Positions arrive in board units derived from head angles in
+ * degrees; the pixel math here is a rendering detail. All words and
+ * numbers are real text, never part of an image.
  */
 
+import { CHART_LABEL, chartModel, renderSeriesSvg } from "../src/runtime/chart.js";
+import type { AnswerSpec, AnswerState, GameView, Mood, PauseInfo, SessionSummary } from "../src/runtime/game-session.js";
+import type { HudModel, HudRow } from "../src/runtime/hud.js";
 import type { BoardPoint } from "../src/runtime/layout.js";
+import { centre, parallaxShift, type Scene, type SceneLayer, type SpotSide } from "../src/runtime/scene.js";
+import type { SessionRecord } from "../src/runtime/session-record.js";
 
-export type Mood = "calm" | "happy" | "oops" | "slow";
+export type { AnswerSpec, AnswerState, Mood };
 
 export interface ViewAssets {
-  readonly board: string;
-  readonly planchette: string;
   readonly cover: string;
+  /** Apparition image per mood (the fallback scene swaps these). */
   readonly ghost: Readonly<Record<Mood, string>>;
 }
-
-export interface AnswerSpec {
-  readonly id: string;
-  readonly text: string;
-  readonly point: BoardPoint;
-  /** Small cue above the text, e.g. "turn left". */
-  readonly cue?: string;
-}
-
-export type AnswerState = "active" | "right" | "wrong" | null;
-
-/** How far a normalized point of 1 reaches, as a fraction of the half-stage. */
-const REACH = 0.66;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -35,52 +31,69 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   return e;
 }
 
-export class BoardView {
+const SVG_NS = "http://www.w3.org/2000/svg";
+const reducedMotion = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+interface LayerNode {
+  readonly layer: SceneLayer;
+  readonly node: HTMLElement;
+  readonly lit: HTMLElement | null;
+}
+
+export class BoardView implements GameView {
   onPause: () => void = () => undefined;
   onLeave: () => void = () => undefined;
   onAnswerClick: (id: string) => void = () => undefined;
+  onSound: () => void = () => undefined;
 
   private readonly app: HTMLElement;
   private readonly kicker: HTMLElement;
   private readonly qText: HTMLElement;
   private readonly qSub: HTMLElement;
-  private readonly stepBar: HTMLElement;
   private readonly stepFill: HTMLElement;
+  private readonly stepBar: HTMLElement;
+  private readonly stageWrap: HTMLElement;
   private readonly stage: HTMLElement;
+  private readonly plane: HTMLElement;
   private readonly planchette: HTMLElement;
   private readonly ringFill: SVGCircleElement;
-  private readonly ghostImg: HTMLImageElement;
-  private readonly bubble: HTMLElement;
-  private readonly repsEl: HTMLElement;
+  private readonly caption: HTMLElement;
+  private readonly ledger: HTMLElement;
+  private readonly soundBtn: HTMLButtonElement;
   private readonly pauseBtn: HTMLButtonElement;
   private readonly overlay: HTMLElement;
   private readonly overlayBody: HTMLElement;
-  private answers = new Map<string, { spec: AnswerSpec; node: HTMLButtonElement }>();
-  private planchettePx = { x: 0, y: 0 };
+  private readonly depthNodes: LayerNode[] = [];
+  private readonly spotNodes = new Map<SpotSide, LayerNode>();
+  private readonly fogNodes: HTMLElement[] = [];
+  private apparitionImg: HTMLImageElement | null = null;
+  private answers = new Map<string, { spec: AnswerSpec; node: HTMLButtonElement; spot: SpotSide | null }>();
   private lastPoint: BoardPoint = { x: 0, y: 0 };
+  private panelKind: "pause" | "other" | null = null;
+  private hudKey = "";
+  private hudRows = new Map<string, { now: HTMLElement; target: HTMLElement; best: HTMLElement; reps: HTMLElement; gauge: SVGSVGElement }>();
+  private stageHeading: HTMLElement | null = null;
 
   constructor(
     root: HTMLElement,
+    private readonly scene: Scene,
     private readonly assets: ViewAssets,
     variant: string,
   ) {
     root.innerHTML = "";
     this.app = el("div", "app");
     this.app.dataset["variant"] = variant;
-    this.app.style.setProperty("--board-url", `url("${assets.board}")`);
+    this.app.dataset["layered"] = String(scene.layered);
+    this.app.style.setProperty("--base-url", `url("${scene.base.src ?? ""}")`);
     this.app.style.setProperty("--cover-url", `url("${assets.cover}")`);
+    this.app.style.setProperty("--aspect", String(scene.aspect));
 
-    for (const c of ["bg", "vignette", "candle-glow", "fog", "fog b"]) this.app.append(el("div", c));
-    for (const side of ["left", "right"]) {
-      const candle = el("div", `candle ${side}`);
-      candle.append(el("i", "flame"));
-      this.app.append(candle);
-    }
+    for (const c of ["backdrop", "moonlight", "vignette"]) this.app.append(el("div", c));
 
-    // Question
-    const q = el("section", "question");
-    q.setAttribute("aria-live", "polite");
-    const card = el("div", "question-card");
+    // ---- top: question + controls ----
+    const top = el("header", "top");
+    const card = el("section", "question");
+    card.setAttribute("aria-live", "polite");
     this.kicker = el("p", "q-kicker");
     this.qText = el("h2", "q-text");
     this.qSub = el("p", "q-sub");
@@ -88,55 +101,88 @@ export class BoardView {
     this.stepFill = el("i");
     this.stepBar.append(this.stepFill);
     card.append(this.kicker, this.qText, this.qSub, this.stepBar);
-    q.append(card);
+    const controls = el("nav", "controls");
+    controls.setAttribute("aria-label", "Game controls");
+    this.pauseBtn = this.button("Pause", false, () => this.onPause());
+    this.soundBtn = this.button("Sound on", false, () => this.onSound());
+    controls.append(this.pauseBtn, this.soundBtn, this.button("Quit", false, () => this.onLeave()));
+    top.append(card, controls);
 
-    // Stage
-    this.stage = el("section", "stage");
-    this.stage.append(el("div", "board-frame"));
+    // ---- stage: the layer stack ----
+    this.stageWrap = el("main", "stage-wrap");
+    this.stage = el("div", "stage");
+    this.plane = el("div", "plane");
+    const baseNode = el("div", "layer base");
+    this.plane.append(baseNode);
+
     this.planchette = el("div", "planchette");
-    const glow = el("div", "glow");
-    const pimg = el("img");
-    pimg.src = assets.planchette;
-    pimg.alt = "";
-    pimg.draggable = false;
-    const svgNs = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(svgNs, "svg");
+    const svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("viewBox", "0 0 100 100");
     svg.setAttribute("aria-hidden", "true");
-    const bgRing = document.createElementNS(svgNs, "circle");
-    bgRing.setAttribute("class", "ring-bg");
-    this.ringFill = document.createElementNS(svgNs, "circle");
+    const ringBg = document.createElementNS(SVG_NS, "circle");
+    ringBg.setAttribute("class", "ring-bg");
+    this.ringFill = document.createElementNS(SVG_NS, "circle");
     this.ringFill.setAttribute("class", "ring-fill");
-    for (const c of [bgRing, this.ringFill]) {
+    for (const c of [ringBg, this.ringFill]) {
       c.setAttribute("cx", "50");
       c.setAttribute("cy", "50");
       c.setAttribute("r", "46");
     }
-    svg.append(bgRing, this.ringFill);
-    this.planchette.append(glow, pimg, svg);
-    this.stage.append(this.planchette);
+    svg.append(ringBg, this.ringFill);
+    this.planchette.append(el("div", "pl-glow"));
 
-    // Bottom bar: ghost + bubble, controls
-    const bottom = el("section", "bottom");
-    const ghostWrap = el("div", "ghost-wrap");
-    const ghost = el("div", "ghost");
-    this.ghostImg = el("img");
-    this.ghostImg.alt = "A friendly little ghost guide";
-    this.ghostImg.src = assets.ghost.calm;
-    ghost.append(this.ghostImg);
-    this.bubble = el("div", "bubble");
-    this.bubble.setAttribute("role", "status");
-    ghostWrap.append(ghost, this.bubble);
-    const controls = el("div", "controls");
-    this.repsEl = el("div", "reps");
-    this.pauseBtn = el("button", "btn", "Pause");
-    this.pauseBtn.type = "button";
-    this.pauseBtn.addEventListener("click", () => this.onPause());
-    const leave = el("button", "btn", "Quit");
-    leave.type = "button";
-    leave.addEventListener("click", () => this.onLeave());
-    controls.append(this.repsEl, this.pauseBtn, leave);
-    bottom.append(ghostWrap, controls);
+    for (const layer of scene.layers) {
+      if (layer.role === "planchette") {
+        if (layer.src) this.planchette.append(this.img(layer.src, scene.layered ? "cut" : "flat"));
+        continue;
+      }
+      const node = el("div", `layer role-${layer.role}`);
+      this.box(node, layer);
+      node.style.zIndex = String(layer.z);
+      let lit: HTMLElement | null = null;
+      if (layer.src) {
+        const image = this.img(layer.src, scene.layered ? "cut" : "flat");
+        node.append(image);
+        if (layer.role === "apparition") this.apparitionImg = image;
+      } else {
+        node.classList.add("drawn");
+        if (layer.role === "candle") node.append(el("i", "wax"), el("i", "flame"));
+      }
+      if (layer.litSrc) {
+        lit = this.img(layer.litSrc, "cut lit");
+        node.append(lit);
+      }
+      if (layer.role === "candle") node.append(el("i", "candle-light"));
+      const ln = { layer, node, lit };
+      const side = layer.role.startsWith("answer-") ? (layer.role.slice(7) as SpotSide) : null;
+      if (side) this.spotNodes.set(side, ln);
+      if (layer.depth === 0) this.plane.append(node);
+      else {
+        this.stage.append(node);
+        this.depthNodes.push(ln);
+      }
+    }
+    this.planchette.append(svg);
+    if (scene.planchette) {
+      this.planchette.style.width = `${scene.planchette.w}%`;
+      this.planchette.style.height = `${scene.planchette.h}%`;
+    }
+    this.plane.append(this.planchette);
+    this.stage.prepend(this.plane);
+    for (const cls of ["smoke a", "smoke b"]) {
+      const f = el("div", cls);
+      this.fogNodes.push(f);
+      this.stage.append(f);
+    }
+    this.stageWrap.append(this.stage);
+
+    // ---- bottom: the apparition's voice + the angle readout ----
+    const bottom = el("footer", "bottom");
+    this.caption = el("p", "caption");
+    this.caption.setAttribute("role", "status");
+    bottom.append(this.caption);
+    this.ledger = el("aside", "ledger");
+    this.ledger.setAttribute("aria-label", "Your movement, in degrees");
 
     const note = el("p", "note", "Not a substitute for your physiotherapist.");
 
@@ -145,16 +191,16 @@ export class BoardView {
     this.overlayBody = el("div", "panel");
     this.overlay.append(this.overlayBody);
 
-    this.app.append(q, this.stage, bottom, note, this.overlay);
+    this.app.append(top, this.stageWrap, this.ledger, bottom, note, this.overlay);
     root.append(this.app);
 
     this.setStepProgress(null);
-    window.addEventListener("resize", () => this.layout());
-    for (const src of [...Object.values(assets.ghost), assets.planchette]) {
-      const i = new Image();
-      i.src = src;
-    }
+    new ResizeObserver(() => this.layout()).observe(this.stageWrap);
+    for (const src of Object.values(assets.ghost)) new Image().src = src;
+    this.layout();
   }
+
+  // ---- GameView ----
 
   setQuestion(opts: { kicker?: string; text: string; sub?: string }): void {
     this.kicker.textContent = opts.kicker ?? "";
@@ -164,7 +210,6 @@ export class BoardView {
     this.qSub.hidden = !opts.sub;
   }
 
-  /** 0..1 shows the bar, null hides it. */
   setStepProgress(frac: number | null): void {
     this.stepBar.hidden = frac === null;
     if (frac !== null) this.stepFill.style.width = `${Math.round(Math.min(1, Math.max(0, frac)) * 100)}%`;
@@ -173,14 +218,17 @@ export class BoardView {
   setAnswers(list: readonly AnswerSpec[]): void {
     for (const a of this.answers.values()) a.node.remove();
     this.answers = new Map();
+    for (const s of this.spotNodes.values()) s.node.classList.remove("in-use", "active", "right", "wrong");
     for (const spec of list) {
       const node = el("button", "answer");
       node.type = "button";
       if (spec.cue) node.append(el("span", "dir", spec.cue));
-      node.append(document.createTextNode(spec.text));
+      node.append(el("span", "text", spec.text));
       node.addEventListener("click", () => this.onAnswerClick(spec.id));
-      this.stage.append(node);
-      this.answers.set(spec.id, { spec, node });
+      this.plane.append(node);
+      const spot = spotFor(spec.point);
+      if (spot) this.spotNodes.get(spot)?.node.classList.add("in-use");
+      this.answers.set(spec.id, { spec, node, spot });
     }
     this.layout();
   }
@@ -188,84 +236,238 @@ export class BoardView {
   markAnswer(id: string, state: AnswerState): void {
     const a = this.answers.get(id);
     if (!a) return;
-    a.node.classList.toggle("active", state === "active");
-    a.node.classList.toggle("right", state === "right");
-    a.node.classList.toggle("wrong", state === "wrong");
+    for (const [cls, on] of [["active", state === "active"], ["right", state === "right"], ["wrong", state === "wrong"]] as const) {
+      a.node.classList.toggle(cls, on);
+      if (a.spot) this.spotNodes.get(a.spot)?.node.classList.toggle(cls, on);
+    }
   }
 
   clearMarks(): void {
     for (const id of this.answers.keys()) this.markAnswer(id, null);
   }
 
-  /** Position the planchette (px from the normalized point) and set its glow state. */
   setPlanchette(point: BoardPoint, state: { edge: boolean; frozen: boolean }): void {
     this.lastPoint = point;
-    const px = this.toPx(point);
-    this.planchettePx = px;
-    const size = this.planchette.offsetWidth;
-    this.planchette.style.transform = `translate(${px.x - size / 2}px, ${px.y - size / 2}px)`;
+    const c = this.toPct(point);
+    this.planchette.style.left = `${c.x}%`;
+    this.planchette.style.top = `${c.y}%`;
     this.planchette.classList.toggle("edge", state.edge);
     this.planchette.classList.toggle("frozen", state.frozen);
   }
 
-  /** Dwell ring fill 0..1. */
+  setParallax(head: BoardPoint): void {
+    if (reducedMotion()) return;
+    const w = this.stage.clientWidth;
+    const move = (node: HTMLElement, depth: number): void => {
+      const s = parallaxShift(depth, head);
+      node.style.transform = `translate3d(${(s.x / 100) * w}px, ${(s.y / 100) * w}px, 0)`;
+    };
+    for (const d of this.depthNodes) move(d.node, d.layer.depth);
+    this.fogNodes.forEach((f, i) => move(f, 0.85 + i * 0.25));
+  }
+
   setDwell(fill: number): void {
     this.ringFill.style.strokeDashoffset = String(289 * (1 - Math.min(1, Math.max(0, fill))));
   }
 
   say(text: string, mood: Mood = "calm"): void {
-    this.bubble.textContent = text;
-    this.bubble.style.visibility = text ? "visible" : "hidden";
-    const src = this.assets.ghost[mood];
-    if (!this.ghostImg.src.endsWith(src)) this.ghostImg.src = src;
+    this.caption.textContent = text;
+    this.caption.style.visibility = text ? "visible" : "hidden";
+    this.app.dataset["mood"] = mood;
+    if (!this.scene.layered && this.apparitionImg) {
+      const src = this.assets.ghost[mood];
+      if (!this.apparitionImg.src.endsWith(src)) this.apparitionImg.src = src;
+    }
   }
 
-  setReps(text: string): void {
-    this.repsEl.textContent = text;
-    this.repsEl.hidden = text === "";
+  setHud(model: HudModel): void {
+    const key = model.rows.map((r) => r.movementId).join("|");
+    if (key !== this.hudKey) this.buildLedger(model);
+    if (this.stageHeading) this.stageHeading.textContent = model.stage;
+    for (const r of model.rows) {
+      const n = this.hudRows.get(r.movementId);
+      if (!n) continue;
+      setText(n.now, r.currentText);
+      setText(n.target, r.targetText);
+      setText(n.best, r.bestText);
+      setText(n.reps, `${r.reps} / ${r.prescribedReps}`);
+      drawGauge(n.gauge, r);
+    }
   }
 
-  setPauseLabel(label: string): void {
-    this.pauseBtn.textContent = label;
+  showPause(info: PauseInfo, actions: { onResume: () => void; onQuit: () => void; onUseKeys?: () => void }): void {
+    this.say(info.text, "slow");
+    this.showPanel((p) => {
+      p.append(el("h2", undefined, "The board is waiting"), el("p", undefined, info.text));
+      if (info.resumesItself) p.append(el("p", "small", "Play continues by itself once you're back near the middle and moving gently."));
+      const row = el("div", "actions");
+      if (actions.onUseKeys) row.append(this.button("Mouse or arrow keys", true, actions.onUseKeys));
+      if (info.canResume) row.append(this.button("Resume", true, actions.onResume));
+      row.append(this.button("Quit", false, actions.onQuit));
+      p.append(row);
+    });
+    this.panelKind = "pause";
+    this.pauseBtn.textContent = "Resume";
   }
 
-  /** Show a modal panel. `build` fills it with real elements. Returns the panel. */
+  hidePause(): void {
+    this.pauseBtn.textContent = "Pause";
+    if (this.panelKind === "pause") this.hidePanel();
+  }
+
+  showRetryCalibration(text: string, onRetry: () => void): void {
+    this.showPanel((p) => {
+      p.append(el("h2", undefined, "Once more"), el("p", undefined, text));
+      const row = el("div", "actions");
+      row.append(this.button("Warm up again", true, onRetry), this.button("Quit", false, () => this.onLeave()));
+      p.append(row);
+    });
+  }
+
+  showSummary(summary: SessionSummary): void {
+    this.showPanel((p) => {
+      p.classList.add("wide");
+      p.append(el("h2", undefined, "The séance is over"), el("p", undefined, summary.outro));
+      p.append(summaryTable(summary.hud.rows));
+      p.append(el("p", "small", `${summary.reps} of ${summary.prescribedReps} reps in the plan. Progress indicator, not a clinical measurement.`));
+      if (summary.saveError) p.append(el("p", "small warn", summary.saveError));
+      p.append(this.chartBlock(summary.history));
+      const row = el("div", "actions");
+      row.append(this.button("Back to the start", true, () => this.onLeave()));
+      p.append(row);
+    });
+  }
+
+  // ---- other panels (start, progress, load error) ----
+
   showPanel(build: (panel: HTMLElement) => void, opts: { cover?: boolean } = {}): HTMLElement {
+    this.panelKind = "other";
     this.overlayBody.innerHTML = "";
+    this.overlayBody.className = "panel";
     build(this.overlayBody);
     this.overlay.classList.toggle("cover", opts.cover === true);
     this.overlay.hidden = false;
-    const first = this.overlayBody.querySelector<HTMLElement>("button");
-    first?.focus();
+    this.overlayBody.querySelector<HTMLElement>("button")?.focus();
     return this.overlayBody;
   }
 
   hidePanel(): void {
     this.overlay.hidden = true;
+    this.panelKind = null;
   }
 
-  get panelOpen(): boolean {
-    return !this.overlay.hidden;
+  showProgress(history: readonly SessionRecord[], onBack: () => void): void {
+    this.showPanel((p) => {
+      p.classList.add("wide");
+      p.append(el("h2", undefined, "Your progress"));
+      const last = history[history.length - 1];
+      if (last?.movements) {
+        p.append(el("p", "small", `Last time, ${new Date(last.date).toLocaleDateString()}:`));
+        p.append(summaryTableFromRecord(last));
+      }
+      p.append(this.chartBlock(history));
+      const row = el("div", "actions");
+      row.append(this.button("Back", true, onBack));
+      p.append(row);
+    }, { cover: true });
   }
 
-  ghostSrc(mood: Mood): string {
-    return this.assets.ghost[mood];
+  showLoadError(text: string, onBack?: () => void): void {
+    this.say(text, "oops");
+    this.showPanel((p) => {
+      p.append(el("h2", undefined, "The board would not open"), el("p", undefined, text));
+      const row = el("div", "actions");
+      row.append(this.button(onBack ? "Choose another game" : "Reload", true, onBack ?? (() => location.reload())));
+      p.append(row);
+    }, { cover: true });
   }
 
-  /** Recompute pixel positions after a resize or when answers change. */
+  setSoundLabel(on: boolean): void {
+    this.soundBtn.textContent = on ? "Sound on" : "Sound off";
+  }
+
+  button(label: string, primary: boolean, onClick: () => void): HTMLButtonElement {
+    const b = el("button", primary ? "btn primary" : "btn", label);
+    b.type = "button";
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  // ---- internals ----
+
+  private img(src: string, cls: string): HTMLImageElement {
+    const i = el("img", cls);
+    i.src = src;
+    i.alt = "";
+    i.draggable = false;
+    i.decoding = "async";
+    return i;
+  }
+
+  private box(node: HTMLElement, b: { x: number; y: number; w: number; h: number }): void {
+    node.style.left = `${b.x}%`;
+    node.style.top = `${b.y}%`;
+    node.style.width = `${b.w}%`;
+    node.style.height = `${b.h}%`;
+  }
+
+  /** Board units → percent of the stage, through the four answer spots. */
+  private toPct(p: BoardPoint): { x: number; y: number } {
+    const s = this.scene.spots;
+    const L = s.left ? centre(s.left) : { x: 18, y: 50 };
+    const R = s.right ? centre(s.right) : { x: 82, y: 50 };
+    const T = s.top ? centre(s.top) : { x: 50, y: 22 };
+    const B = s.bottom ? centre(s.bottom) : { x: 50, y: 82 };
+    const cx = (L.x + R.x) / 2;
+    const cy = (T.y + B.y) / 2;
+    const x = p.x >= 0 ? cx + p.x * (R.x - cx) : cx + p.x * (cx - L.x);
+    const y = p.y >= 0 ? cy + p.y * (B.y - cy) : cy + p.y * (cy - T.y);
+    return { x, y };
+  }
+
+  /** Fit the stage inside its row at the scene's aspect, then place the answer labels. */
   layout(): void {
-    const w = this.stage.clientWidth;
-    const h = this.stage.clientHeight;
-    const plR = this.planchette.offsetWidth / 2;
-    for (const { spec, node } of this.answers.values()) {
-      const c = this.toPx(spec.point);
+    const W = this.stageWrap.clientWidth;
+    const H = this.stageWrap.clientHeight;
+    if (W === 0 || H === 0) return;
+    const a = this.scene.aspect;
+    const w = Math.min(W, H * a);
+    const h = w / a;
+    this.stage.style.width = `${w}px`;
+    this.stage.style.height = `${h}px`;
+
+    // Room the labels may use around the stage (the stage sits centred in its row).
+    const minX = -(W - w) / 2 + 6;
+    const maxX = w + (W - w) / 2 - 6;
+    const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
+    for (const { spec, node, spot } of this.answers.values()) {
       const bw = node.offsetWidth;
       const bh = node.offsetHeight;
-      const below = spec.point.y < -0.3;
-      let x = c.x - bw / 2;
-      let y = below ? c.y + plR + 6 : c.y - plR - bh - 6;
-      x = Math.min(Math.max(8, x), Math.max(8, w - bw - 8));
-      y = Math.min(Math.max(4, y), Math.max(4, h - bh - 4));
+      const layer = spot ? this.scene.spots[spot] : undefined;
+      const gap = 0.012 * w;
+      let x: number;
+      let y: number;
+      if (layer) {
+        // Left and right labels sit outside the board, beside their spot. The top
+        // label sits right of its spot and the bottom label left of its spot, so
+        // no two labels can meet in the middle.
+        const L = (layer.x / 100) * w;
+        const R = ((layer.x + layer.w) / 100) * w;
+        const cy = (centre(layer).y / 100) * h;
+        x = spot === "left" || spot === "bottom" ? L - gap - bw : R + gap;
+        y = cy - bh / 2;
+      } else {
+        const c = this.toPct(spec.point);
+        x = (c.x / 100) * w - bw / 2;
+        y = (c.y / 100) * h + bh / 2;
+      }
+      x = Math.min(Math.max(minX, x), maxX - bw);
+      y = Math.min(Math.max(2, y), h - bh - 2);
+      // Last resort: nudge down past any label already placed.
+      for (const p of placed) {
+        if (x < p.x + p.w && p.x < x + bw && y < p.y + p.h && p.y < y + bh) y = Math.min(p.y + p.h + 4, h - bh - 2);
+      }
+      placed.push({ x, y, w: bw, h: bh });
       node.style.transform = `translate(${x}px, ${y}px)`;
     }
     this.setPlanchette(this.lastPoint, {
@@ -274,14 +476,113 @@ export class BoardView {
     });
   }
 
-  private toPx(p: BoardPoint): { x: number; y: number } {
-    const w = this.stage.clientWidth;
-    const h = this.stage.clientHeight;
-    return { x: w / 2 + p.x * (w / 2) * REACH, y: h / 2 + p.y * (h / 2) * REACH };
+  private buildLedger(model: HudModel): void {
+    this.hudKey = model.rows.map((r) => r.movementId).join("|");
+    this.ledger.innerHTML = "";
+    this.hudRows.clear();
+    this.stageHeading = el("p", "ledger-stage", model.stage);
+    this.ledger.append(this.stageHeading);
+    for (const r of model.rows) {
+      const row = el("div", "lrow");
+      const head = el("div", "lhead");
+      const now = el("span", "lnow");
+      head.append(el("span", "laxis", r.label), now);
+      const gauge = document.createElementNS(SVG_NS, "svg");
+      gauge.setAttribute("viewBox", "0 0 200 28");
+      gauge.setAttribute("preserveAspectRatio", "none");
+      gauge.setAttribute("class", "gauge");
+      gauge.setAttribute("aria-hidden", "true");
+      const facts = el("div", "lfacts");
+      const fact = (label: string): HTMLElement => {
+        const f = el("span", "fact");
+        const v = el("b");
+        f.append(el("small", undefined, label), v);
+        facts.append(f);
+        return v;
+      };
+      const target = fact("Target");
+      const best = fact("Best tonight");
+      const reps = fact("Reps");
+      row.append(head, gauge, facts);
+      this.ledger.append(row);
+      this.hudRows.set(r.movementId, { now, target, best, reps, gauge });
+    }
   }
 
-  /** Pixel center of the planchette within the stage (rendering detail). */
-  get planchetteCenter(): { x: number; y: number } {
-    return this.planchettePx;
+  private chartBlock(history: readonly SessionRecord[]): HTMLElement {
+    const model = chartModel(history);
+    const wrap = el("div", "chart");
+    const a = el("div");
+    a.append(el("h3", undefined, "Reps each session"));
+    a.insertAdjacentHTML("beforeend", renderSeriesSvg(model.reps, "bars", "Reps per session", "reps"));
+    const b = el("div");
+    b.append(el("h3", undefined, "Largest angle each session"));
+    b.insertAdjacentHTML("beforeend", renderSeriesSvg(model.angle, "line", "Largest angle per session", "degrees"));
+    wrap.append(a, b, el("p", "label", CHART_LABEL));
+    return wrap;
   }
+}
+
+function setText(node: HTMLElement, text: string): void {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+/** Which of the four spots a board point is, if any. */
+function spotFor(p: BoardPoint): SpotSide | null {
+  const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
+  if (near(p.y, 0) && near(Math.abs(p.x), 1)) return p.x < 0 ? "left" : "right";
+  if (near(p.x, 0) && near(Math.abs(p.y), 1)) return p.y < 0 ? "top" : "bottom";
+  return null;
+}
+
+/** A scale from the far left (or down) edge to the far right (or up), with target, best and now. */
+function drawGauge(svg: SVGSVGElement, r: HudRow): void {
+  const span = Math.max(10, r.edge.negative, r.edge.positive, r.prescribedAngle) * 1.08;
+  const x = (deg: number): number => 100 + (deg / span) * 94;
+  const parts: string[] = [];
+  parts.push(`<line class="g-track" x1="6" y1="14" x2="194" y2="14"/>`);
+  if (r.edge.negative > 0) parts.push(`<rect class="g-range" x="${x(-r.edge.negative)}" y="11" width="${x(r.edge.positive) - x(-r.edge.negative)}" height="6" rx="3"/>`);
+  parts.push(`<line class="g-mid" x1="100" y1="6" x2="100" y2="22"/>`);
+  for (const [side, sign] of [["negative", -1], ["positive", 1]] as const) {
+    const b = r.best[side];
+    if (b > 0.5) parts.push(`<line class="g-best" x1="${x(sign * b)}" y1="7" x2="${x(sign * b)}" y2="21"/>`);
+    const t = r.targets[side];
+    if (t !== undefined) parts.push(`<path class="g-target" d="M${x(sign * t)} 3 l-4 -3 h8 z M${x(sign * t)} 25 l-4 3 h8 z"/><line class="g-target-line" x1="${x(sign * t)}" y1="4" x2="${x(sign * t)}" y2="24"/>`);
+  }
+  if (r.current !== null) parts.push(`<rect class="g-now" x="${x(r.current) - 1.6}" y="5" width="3.2" height="18" rx="1.6"/>`);
+  svg.innerHTML = parts.join("");
+}
+
+function summaryTable(rows: readonly HudRow[]): HTMLElement {
+  const t = el("table", "summary");
+  const head = el("tr");
+  for (const h of ["Movement", "Prescribed", "Best tonight", "Reps"]) head.append(el("th", undefined, h));
+  t.append(head);
+  for (const r of rows) {
+    const tr = el("tr");
+    tr.append(el("td", undefined, r.label), el("td", undefined, `${Math.round(r.prescribedAngle)}\u00B0`), el("td", undefined, r.bestText), el("td", undefined, `${r.reps} / ${r.prescribedReps}`));
+    t.append(tr);
+  }
+  return t;
+}
+
+function summaryTableFromRecord(rec: SessionRecord): HTMLElement {
+  const t = el("table", "summary");
+  const head = el("tr");
+  for (const h of ["Movement", "Prescribed", "Best", "Reps"]) head.append(el("th", undefined, h));
+  t.append(head);
+  const words: Record<string, [string, string, string]> = { yaw: ["Turn", "left", "right"], pitch: ["Nod", "down", "up"], roll: ["Tilt", "left", "right"] };
+  for (const m of rec.movements ?? []) {
+    const w = words[m.axis] ?? ["Move", "-", "+"];
+    const best = rec.maxAngles[m.axis];
+    const tr = el("tr");
+    tr.append(
+      el("td", undefined, w[0]),
+      el("td", undefined, `${Math.round(m.angleDeg)}\u00B0`),
+      el("td", undefined, `${w[1]} ${Math.round(best.negative)}\u00B0 \u00B7 ${w[2]} ${Math.round(best.positive)}\u00B0`),
+      el("td", undefined, `${m.done} / ${m.reps}`),
+    );
+    t.append(tr);
+  }
+  return t;
 }
