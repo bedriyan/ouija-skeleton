@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Head avatar preview</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; min-height: 100vh; background: #0c0a09; color: #e9d8b8; font: 15px/1.5 system-ui, sans-serif; }
+      main { max-width: 34rem; padding: 2rem 1.5rem 12rem; }
+      h1 { font-size: 1.25rem; font-weight: 600; color: #ffbe5a; margin: 0 0 0.25rem; }
+      p { margin: 0 0 1rem; color: #bfae8f; }
+      .row { display: grid; grid-template-columns: 4.5rem 1fr 3.5rem; align-items: center; gap: 0.75rem; margin: 0.5rem 0; }
+      .row output { text-align: right; font-variant-numeric: tabular-nums; }
+      fieldset { border: 1px solid #3a2f22; border-radius: 8px; margin: 1.25rem 0; padding: 0.75rem 1rem; }
+      legend { color: #bfae8f; padding: 0 0.4rem; }
+      label.check { display: flex; gap: 0.5rem; align-items: center; margin: 0.4rem 0; }
+      button { font: inherit; color: #1a1208; background: #ffbe5a; border: 0; border-radius: 6px; padding: 0.35rem 0.8rem; cursor: pointer; }
+      button[disabled] { opacity: 0.4; cursor: default; }
+      input[type="range"] { accent-color: #ffbe5a; }
+      #status { min-height: 1.5em; color: #bfae8f; }
+      small { color: #8f8068; display: block; margin-top: 2rem; }
+      #corner { position: fixed; right: 16px; bottom: 16px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Head avatar preview</h1>
+      <p>A dotted head that turns as the head turns. Drag the sliders, or use the webcam. The avatar sits in the corner, as it will in the game.</p>
+
+      <fieldset id="manual">
+        <legend>Head angles (degrees)</legend>
+        <div class="row"><label for="yaw">Yaw</label><input id="yaw" type="range" min="-90" max="90" step="0.5" value="0" /><output id="yaw-out">0°</output></div>
+        <div class="row"><label for="pitch">Pitch</label><input id="pitch" type="range" min="-90" max="90" step="0.5" value="0" /><output id="pitch-out">0°</output></div>
+        <div class="row"><label for="roll">Roll</label><input id="roll" type="range" min="-90" max="90" step="0.5" value="0" /><output id="roll-out">0°</output></div>
+        <button id="center" type="button">Back to neutral</button>
+      </fieldset>
+
+      <fieldset>
+        <legend>Options</legend>
+        <label class="check"><input id="show-range" type="checkbox" checked /> Show the comfortable range (yaw ±40°, pitch ±25°, roll ±20°) and warm up near its edge</label>
+        <div class="row"><label for="size">Size</label><input id="size" type="range" min="160" max="220" step="2" value="190" /><output id="size-out">190px</output></div>
+        <label for="motion">Reduced motion</label>
+        <select id="motion"><option value="auto">Follow system setting</option><option value="on">On</option><option value="off">Off</option></select>
+      </fieldset>
+
+      <fieldset>
+        <legend>Webcam</legend>
+        <label class="check"><input id="use-camera" type="checkbox" /> Drive the avatar from the webcam (head-motion code)</label>
+        <button id="set-neutral" type="button" disabled>Use my current pose as neutral</button>
+        <p id="status"></p>
+        <p>Camera frames stay in this browser tab. Only head angles reach the avatar.</p>
+      </fieldset>
+
+      <small>Entertainment only. It can complement a physiotherapist's program; the physiotherapist's prescription and judgment always come first.</small>
+    </main>
+    <div id="corner"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
