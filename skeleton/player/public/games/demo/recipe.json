@@ -24,10 +24,12 @@
     {
       "id": "q1",
       "prompt": {
-        "text": "Which writer gave us the raven that only ever said \"Nevermore\"?"
+        "text": "Which writer gave us a raven with exactly one word of vocabulary: \"Nevermore\"?",
+        "audio": "audio/ghost/q1-prompt.wav"
       },
       "hint": {
-        "text": "He also wrote of a heart that beat beneath the floorboards."
+        "text": "He also wrote of a heart that beat beneath the floorboards. Quite a tenant.",
+        "audio": "audio/ghost/q1-hint.wav"
       },
       "options": [
         {
@@ -45,16 +47,23 @@
       ],
       "answer": "poe",
       "onCorrect": {
-        "text": "Correct. The raven approves, in its limited way. Return to the middle."
+        "text": "Correct. The raven approves, in its limited way. Return to the middle.",
+        "audio": "audio/ghost/q1-correct.wav"
+      },
+      "onWrong": {
+        "text": "Not that one. The raven sighed, quietly. Return to the middle for the next question.",
+        "audio": "audio/ghost/q1-wrong.wav"
       }
     },
     {
       "id": "q2",
       "prompt": {
-        "text": "In which city does Bram Stoker's Count Dracula first come ashore in England?"
+        "text": "In which English seaside town does Count Dracula first step ashore?",
+        "audio": "audio/ghost/q2-prompt.wav"
       },
       "hint": {
-        "text": "A fishing town in Yorkshire, with a ruined abbey on the cliff."
+        "text": "A fishing town in Yorkshire, with a ruined abbey on the cliff. Very good for brooding.",
+        "audio": "audio/ghost/q2-hint.wav"
       },
       "options": [
         {
@@ -76,15 +85,25 @@
           "direction": "negative"
         }
       ],
-      "answer": "whitby"
+      "answer": "whitby",
+      "onCorrect": {
+        "text": "Correct. Even a vampire likes a sea view. Return to the middle.",
+        "audio": "audio/ghost/q2-correct.wav"
+      },
+      "onWrong": {
+        "text": "Not that one. The Count did not pack for it. Return to the middle for the next question.",
+        "audio": "audio/ghost/q2-wrong.wav"
+      }
     },
     {
       "id": "q3",
       "prompt": {
-        "text": "Which planet is named after the Roman god of the underworld?"
+        "text": "Which former planet is named after the Roman god of the underworld?",
+        "audio": "audio/ghost/q3-prompt.wav"
       },
       "hint": {
-        "text": "It was demoted, and has been sulking in the dark ever since."
+        "text": "It was demoted in 2006, and has been sulking in the dark ever since.",
+        "audio": "audio/ghost/q3-hint.wav"
       },
       "options": [
         {
@@ -114,21 +133,27 @@
       ],
       "answer": "pluto",
       "onWrong": {
-        "text": "Not that one. It was Pluto, small and cold and far away. Return to the middle."
+        "text": "Not that one. It was Pluto, small and cold and far away. Return to the middle.",
+        "audio": "audio/ghost/q3-wrong.wav"
+      },
+      "onCorrect": {
+        "text": "Correct. Small, cold, and still better company than most. Return to the middle.",
+        "audio": "audio/ghost/q3-correct.wav"
       }
     }
   ],
   "intro": {
-    "text": "Three questions tonight. Answer each by turning your head toward it, and hold still while the ring fills."
+    "text": "Three questions tonight. Answer each by turning your head toward it, and hold still while the ring fills.",
+    "audio": "audio/ghost/intro.wav"
   },
   "outro": {
-    "text": "That's all for tonight. Rest your neck.",
-    "audio": "audio/outro.wav"
+    "text": "The séance is over for tonight. Rest your neck, and come back whenever you like.",
+    "audio": "audio/ghost/outro.wav"
   },
   "sounds": {
     "whisper": "audio/whisper.wav",
     "correct": "audio/correct.wav",
     "wrong": "audio/wrong.wav",
-    "edgeWarning": "audio/edge-warning.wav"
+    "edgeWarning": "audio/ghost/edge-warning.wav"
   }
 }
