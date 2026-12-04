@@ -1,0 +1,96 @@
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { FatalForgeError } from "./core/errors.js";
+import { FakeGeminiClient, goodQuestions } from "./gemini/fake-client.js";
+import { runForge } from "./orchestrator.js";
+import { validateRecipe } from "./recipe-format.js";
+
+async function forge(o: ConstructorParameters<typeof FakeGeminiClient>[0] = {}, questionCount = 2) {
+  const client = new FakeGeminiClient(o);
+  const r = await runForge("test prescription", client, { questionCount });
+  if ("error" in r) throw new Error(r.error);
+  return { r, client };
+}
+
+describe("runForge with a fake Gemini", () => {
+  it("produces a valid, fully accepted game when everything passes", async () => {
+    const { r } = await forge();
+    expect(validateRecipe(r.recipe).ok).toBe(true);
+    expect(r.log.summary).toMatchObject({ rejectedAttempts: 0, fellBack: 0 });
+    expect(r.recipe.questions).toHaveLength(2);
+    expect(r.recipe.questions[0]?.prompt.audio).toBe("audio/q1-question.wav");
+    expect(r.files.has("audio/q1-question.wav")).toBe(true);
+    expect(r.recipe.images?.board).toBe("images/board.png");
+    expect(r.recipe.movements[0]).toEqual({ id: "m1", axis: "yaw", angleDeg: 30, reps: 4 });
+    expect(r.recipe.dwellSeconds).toBe(3);
+  });
+
+  it("rejects questions with two correct answers or duplicate options, then regenerates", async () => {
+    const bad = {
+      questions: [
+        { text: "A?", options: [{ text: "x", isCorrect: true }, { text: "y", isCorrect: true }], hint: "h", correctReaction: "c", wrongReaction: "w" },
+        { text: "B?", options: [{ text: "x", isCorrect: true }, { text: "X", isCorrect: false }], hint: "h", correctReaction: "c", wrongReaction: "w" },
+      ],
+    };
+    const { r } = await forge({ questions: (n, call) => (call <= 2 ? bad : goodQuestions(n, 10)) });
+    const reasons = r.log.rejections.filter((e) => e.stage === "question").map((e) => e.reason);
+    expect(reasons).toEqual(expect.arrayContaining(["wrong-correct-count", "duplicate-options"]));
+    expect(r.log.results.filter((x) => x.stage === "question").every((x) => x.final === "accepted")).toBe(true);
+  });
+
+  it("falls back to safe questions after three bad tries and logs it", async () => {
+    const { r } = await forge({ questions: () => ({ questions: [] }) });
+    expect(r.log.results.filter((x) => x.stage === "question").every((x) => x.final === "fell-back")).toBe(true);
+    expect(r.log.rejections.filter((e) => e.stage === "question" && e.outcome === "fell-back")).toHaveLength(2);
+    expect(validateRecipe(r.recipe).ok).toBe(true);
+  });
+
+  it("rejects silent and mismatching audio, retries, then accepts", async () => {
+    const { r } = await forge({ failSpeech: (n) => n === 1, transcript: (s, n) => (n === 2 ? "something else entirely" : s) });
+    const reasons = r.log.rejections.filter((e) => e.stage === "audio").map((e) => e.reason);
+    expect(reasons.some((x) => x.includes("silent"))).toBe(true);
+    expect(reasons.some((x) => x.includes("transcript mismatch"))).toBe(true);
+    expect(r.recipe.questions[0]?.prompt.audio).toBeDefined();
+  });
+
+  it("sets audio to null after three failed tries", async () => {
+    const { r } = await forge({ failSpeech: () => true }, 1);
+    const q = r.recipe.questions[0];
+    expect([q?.prompt.audio, q?.hint?.audio, q?.onCorrect?.audio, q?.onWrong?.audio]).toEqual([undefined, undefined, undefined, undefined]);
+    expect(r.log.summary.fellBack).toBe(4);
+  });
+
+  it("leaves image slots empty (player's bundled art) when images keep failing", async () => {
+    const { r } = await forge({ failJudge: () => true });
+    expect(r.recipe.images).toEqual({});
+    expect(r.log.rejections.some((e) => e.stage === "image" && e.reason.startsWith("judge:"))).toBe(true);
+  });
+
+  it("aborts with a plain error when no movement can be read", async () => {
+    const r = await runForge("walk around", new FakeGeminiClient({ extraction: { movements: [] } }));
+    expect(r).toHaveProperty("error");
+  });
+
+  it("propagates fatal (key) errors instead of burning retries", async () => {
+    await expect(runForge("x", new FakeGeminiClient({ fatal: true }))).rejects.toBeInstanceOf(FatalForgeError);
+  });
+
+  it("always completes with a valid recipe, however the network misbehaves", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(fc.boolean(), { minLength: 40, maxLength: 40 }), async (flips) => {
+        const pick = (n: number) => flips[n % flips.length] as boolean;
+        const { r } = await forge({
+          failImage: pick,
+          failJudge: (n) => pick(n + 7),
+          failSpeech: (n) => pick(n + 13),
+          transcript: (s, n) => (pick(n + 21) ? "garbage words" : s),
+          questions: (n, call) => (pick(call) ? { questions: [{ text: "", options: [] }] } : goodQuestions(n, call * 100)),
+        });
+        expect(validateRecipe(r.recipe).ok).toBe(true);
+        expect(r.log.rejections.every((e) => e.attempt >= 1 && e.attempt <= 3)).toBe(true);
+        expect(r.log.summary.rejectedAttempts).toBe(r.log.rejections.length);
+      }),
+      { numRuns: 40 },
+    );
+  });
+});

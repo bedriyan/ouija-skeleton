@@ -1,0 +1,157 @@
+import { MAX_OPTIONS, MIN_OPTIONS } from "./defaults.js";
+import { LIMITS, type AnswerOption, type Direction, type Line, type Question } from "../recipe-format.js";
+import type { Axis, Movement } from "./types.js";
+
+export interface QuestionCandidate {
+  text: string;
+  options: string[];
+  /** Indices flagged correct. A valid candidate has exactly one. */
+  correctIndices: number[];
+  hint: string;
+  correctReaction: string;
+  wrongReaction: string;
+}
+
+export type RejectionReason =
+  | "duplicate-options"
+  | "wrong-correct-count"
+  | "option-count-out-of-range"
+  | "empty-field"
+  | "text-too-long";
+
+export function normalizeText(s: string): string {
+  return s.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/**
+ * @param maxOptions how many answer slots the prescribed movements provide
+ *   (two per axis, at most four).
+ */
+export function validateQuestionCandidate(
+  c: QuestionCandidate,
+  maxOptions: number = MAX_OPTIONS,
+): { ok: true } | { ok: false; reason: RejectionReason } {
+  if (c.options.length < MIN_OPTIONS || c.options.length > Math.min(MAX_OPTIONS, maxOptions)) {
+    return { ok: false, reason: "option-count-out-of-range" };
+  }
+  if ([c.text, c.hint, c.correctReaction, c.wrongReaction, ...c.options].some((s) => normalizeText(s) === "")) {
+    return { ok: false, reason: "empty-field" };
+  }
+  if (
+    [c.text, c.hint, c.correctReaction, c.wrongReaction].some((s) => s.length > LIMITS.lineTextMax) ||
+    c.options.some((o) => o.length > LIMITS.optionTextMax)
+  ) {
+    return { ok: false, reason: "text-too-long" };
+  }
+  const distinct = new Set(c.options.map(normalizeText));
+  if (distinct.size !== c.options.length) return { ok: false, reason: "duplicate-options" };
+  const valid = new Set(c.correctIndices.filter((i) => Number.isInteger(i) && i >= 0 && i < c.options.length));
+  if (c.correctIndices.length !== 1 || valid.size !== 1) return { ok: false, reason: "wrong-correct-count" };
+  return { ok: true };
+}
+
+/** True when `text` repeats a question already accepted (case/space-insensitive). */
+export function isDuplicateQuestion(text: string, accepted: readonly string[]): boolean {
+  const n = normalizeText(text);
+  return accepted.some((a) => normalizeText(a) === n);
+}
+
+export interface AnswerSlot {
+  movement: string;
+  direction: Direction;
+}
+
+/** Both directions of every movement. Movements have distinct axes, so all slots are distinct. */
+export function answerSlots(movementIds: readonly string[]): AnswerSlot[] {
+  return movementIds.flatMap((movement) => (["negative", "positive"] as const).map((direction) => ({ movement, direction })));
+}
+
+export interface LineAudio {
+  question?: string;
+  hint?: string;
+  correct?: string;
+  wrong?: string;
+}
+
+/**
+ * Turn a validated candidate into a runtime Question. The correct option is
+ * moved to answer slot `questionIndex mod n`, so correct answers rotate
+ * through the available head directions instead of always sitting in one.
+ */
+export function toRecipeQuestion(
+  c: QuestionCandidate,
+  id: string,
+  slots: readonly AnswerSlot[],
+  questionIndex: number,
+  audio: LineAudio = {},
+): Question {
+  const correct = c.correctIndices[0];
+  const n = c.options.length;
+  if (correct === undefined) throw new Error("candidate has no correct answer");
+  if (n > slots.length) throw new Error("more options than answer slots");
+  const start = (questionIndex * 2) % slots.length;
+  const chosen = Array.from({ length: n }, (_, j) => slots[(start + j) % slots.length] as AnswerSlot);
+  const target = questionIndex % n;
+  const placed: string[] = new Array(n);
+  c.options.forEach((text, i) => {
+    placed[(((i - correct + target) % n) + n) % n] = text;
+  });
+  const options: AnswerOption[] = placed.map((text, j) => ({
+    id: `o${j + 1}`,
+    text,
+    movement: (chosen[j] as AnswerSlot).movement,
+    direction: (chosen[j] as AnswerSlot).direction,
+  }));
+  const line = (text: string, audioPath: string | undefined): Line => (audioPath ? { text, audio: audioPath } : { text });
+  return {
+    id,
+    prompt: line(c.text, audio.question),
+    hint: line(c.hint, audio.hint),
+    options,
+    answer: `o${target + 1}`,
+    onCorrect: line(c.correctReaction, audio.correct),
+    onWrong: line(c.wrongReaction, audio.wrong),
+  };
+}
+
+/** Every movement should have at least one answer slot used by some question. */
+export function coversEveryMovementSet(questions: readonly Question[], movementIds: readonly string[]): boolean {
+  return movementIds.every((m) => questions.some((q) => q.options.some((o) => o.movement === m)));
+}
+
+export function axisOfMovement(movements: readonly Movement[], index: number): Axis {
+  return (movements[index] as Movement).axis;
+}
+
+/**
+ * Turn Gemini's JSON into candidates (not yet validated). Each question is
+ * `{ text, options: [{ text, isCorrect }], hint, correctReaction, wrongReaction }`.
+ */
+export function parseGeminiQuestions(raw: unknown): QuestionCandidate[] {
+  if (typeof raw !== "object" || raw === null) return [];
+  const list = (raw as Record<string, unknown>).questions;
+  if (!Array.isArray(list)) return [];
+  const s = (v: unknown): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
+  const out: QuestionCandidate[] = [];
+  for (const q of list) {
+    if (typeof q !== "object" || q === null) continue;
+    const o = q as Record<string, unknown>;
+    const opts = Array.isArray(o.options) ? o.options : [];
+    const options: string[] = [];
+    const correctIndices: number[] = [];
+    for (const [i, opt] of opts.entries()) {
+      const oo: Record<string, unknown> = typeof opt === "object" && opt !== null ? (opt as Record<string, unknown>) : { text: opt };
+      options.push(s(oo.text));
+      if (oo.isCorrect === true) correctIndices.push(i);
+    }
+    out.push({
+      text: s(o.text),
+      options,
+      correctIndices,
+      hint: s(o.hint),
+      correctReaction: s(o.correctReaction),
+      wrongReaction: s(o.wrongReaction),
+    });
+  }
+  return out;
+}
