@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "title": "Spooky Pumpkin Trivia",
+  "language": "en",
+  "theme": { "variant": "classic" },
+  "dwellSeconds": 1.5,
+  "movements": [
+    { "id": "turn", "axis": "yaw", "angleDeg": 25, "reps": 6 },
+    { "id": "nod", "axis": "pitch", "angleDeg": 15, "reps": 4 }
+  ],
+  "intro": { "text": "Ooooh, hello! Answer each question by turning your head toward the answer, and hold still while the ring fills." },
+  "outro": { "text": "That was spooktacular! You can rest now." },
+  "images": {
+    "board": "images/board.jpg",
+    "planchette": "images/planchette.jpg",
+    "cover": "images/cover.jpg",
+    "ghostCalm": "images/ghost-calm.jpg",
+    "ghostHappy": "images/ghost-happy.jpg",
+    "ghostOops": "images/ghost-oops.jpg",
+    "ghostSlow": "images/ghost-slow.jpg"
+  },
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": { "text": "Which animal is the classic witch's companion?" },
+      "hint": { "text": "It purrs, and it loves to sit on broomsticks." },
+      "options": [
+        { "id": "cat", "text": "Black cat", "movement": "turn", "direction": "negative" },
+        { "id": "fish", "text": "Goldfish", "movement": "turn", "direction": "positive" }
+      ],
+      "answer": "cat"
+    },
+    {
+      "id": "q2",
+      "prompt": { "text": "What do people carve for Halloween?" },
+      "hint": { "text": "It's orange, and a candle glows inside it." },
+      "options": [
+        { "id": "melon", "text": "Watermelon", "movement": "turn", "direction": "negative" },
+        { "id": "pumpkin", "text": "Pumpkin", "movement": "turn", "direction": "positive" },
+        { "id": "cabbage", "text": "Cabbage", "movement": "nod", "direction": "negative" }
+      ],
+      "answer": "pumpkin"
+    },
+    {
+      "id": "q3",
+      "prompt": { "text": "Which creature sleeps hanging upside down in caves?" },
+      "hint": { "text": "It flies at night, and it has wings but no feathers." },
+      "options": [
+        { "id": "owl", "text": "Owl", "movement": "turn", "direction": "negative" },
+        { "id": "dragonfly", "text": "Dragonfly", "movement": "turn", "direction": "positive" },
+        { "id": "bat", "text": "Bat", "movement": "nod", "direction": "positive" },
+        { "id": "penguin", "text": "Penguin", "movement": "nod", "direction": "negative" }
+      ],
+      "answer": "bat"
+    }
+  ]
+}
