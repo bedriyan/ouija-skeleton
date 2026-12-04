@@ -1,0 +1,10 @@
+village-dusk (master scene, dusk lighting: the haunted village square diorama)
+
+Prompt:
+Create a completely new scene. Use the reference image only for its photographic style: a studio photo of a hand-made isometric scale model diorama, soft diffuse studio light, clean miniature materials, plain flat seamless background. Do not copy any building, layout or object from the reference. New scene: a small haunted village square at dusk as a tidy isometric miniature diorama on a plain, flat, deep dusk-blue seamless studio background with nothing else around it. High three-quarter isometric view, the square centred in the frame with generous empty background on every side. In the middle, the floor of the square is a large old wooden spirit board, a smooth blank aged wood panel with a thin ornamental border, completely empty with no letters, no numbers and no symbols. Four landmarks stand at the edges of the square, one on each side, each complete and clearly separated from the board and from each other by open ground: an old striped lighthouse at the far left, a crooked manor house with a slanted roof at the far right, a tall slim clock tower with a blank clock face without numerals at the back (top centre of the image), and a wrought-iron cemetery gate with two small hanging lanterns at the front (bottom centre of the image). Warm glowing yellow windows. Four small freestanding iron lanterns on short posts, one at each corner of the board, each standing on its own. A few small carved pumpkins on the cobblestones, a light low mist at ground level. Palette: deep dusk blue, slate, muted plum, warm amber light. Clean, tasteful, calm, premium product photography, sharp focus, not cartoon, not gloomy. No people, no figures, no faces, no ghosts, no animals, no text, no letters, no numbers, no writing, no signs, no logos, no gore.
+
+Model: klein (FLUX 3 Image Klein), edit mode used as a style reference
+Size: 1536x1024
+Steps: 16 (tool default)
+Seed: 3131
+Reference: an external style reference photo of an isometric campus diorama (not in the repo; style only, none of its content is reproduced)
