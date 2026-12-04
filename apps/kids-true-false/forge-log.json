@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "summary": {
+    "accepted": 34,
+    "rejectedAttempts": 2,
+    "fellBack": 0
+  },
+  "rejections": [
+    {
+      "stage": "question",
+      "itemId": "q5",
+      "attempt": 1,
+      "reason": "unbalanced: too many true statements, need about half of each",
+      "outcome": "retried"
+    },
+    {
+      "stage": "question",
+      "itemId": "q6",
+      "attempt": 1,
+      "reason": "unbalanced: too many true statements, need about half of each",
+      "outcome": "retried"
+    }
+  ],
+  "results": [
+    {
+      "stage": "prescription",
+      "itemId": "prescription",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "question",
+      "itemId": "q1",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "question",
+      "itemId": "q2",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "question",
+      "itemId": "q3",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "question",
+      "itemId": "q4",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "question",
+      "itemId": "q5",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "question",
+      "itemId": "q6",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "intro",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q1-question",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q1-hint",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q1-correct",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q1-wrong",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q2-question",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q2-hint",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q2-correct",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q2-wrong",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q3-question",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q3-hint",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q3-correct",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q3-wrong",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q4-question",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q4-hint",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q4-correct",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q4-wrong",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q5-question",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q5-hint",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q5-correct",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q5-wrong",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q6-question",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q6-hint",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q6-correct",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "q6-wrong",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "outro",
+      "attempts": 1,
+      "final": "accepted"
+    },
+    {
+      "stage": "audio",
+      "itemId": "edge-warning",
+      "attempts": 1,
+      "final": "accepted"
+    }
+  ],
+  "interpretationNotes": [
+    {
+      "field": "movements[0].dwellSeconds",
+      "choice": "3",
+      "reason": "not specified; used the conservative default"
+    }
+  ]
+}
