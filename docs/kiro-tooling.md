@@ -36,14 +36,30 @@ Limits worth knowing, from the Kiro hooks docs:
   the IDE bundle. The types page calls it "File Save". If a future Kiro version
   rejects it, change the `trigger` value to `FileSave`.
 
-## Agent: `safety-reviewer` (`.kiro/agents/safety-reviewer.md`)
+## Agent: `safety-reviewer` (`.kiro/agents/safety-reviewer.json`)
 
 Read-only. Tools are limited to `read` plus the ouija-lab server, and
 permissions deny file writes, shell, and web access. It reviews a change for
 three things: a target that could land beyond the calibrated range, a skipped
 pause on jerky movement, and a dropped edge warning. It can run ouija-lab to
-confirm a claim instead of arguing from the code. Use it from the CLI with
-`/agent` or call it as a subagent.
+confirm a claim instead of arguing from the code.
+
+It is a JSON agent, because Kiro CLI only discovers `*.json` agents (a `.md`
+agent is skipped, so `kiro-cli agent list` did not show it). The system prompt
+lives in `.kiro/agents/prompts/safety-reviewer.md`, referenced with `file://`;
+the IDE reads the same JSON file. Run it from the repo root (the MCP command
+uses repo-relative paths):
+
+```
+kiro-cli agent list                       # safety-reviewer appears as Workspace
+kiro-cli chat --agent safety-reviewer     # interactive
+kiro-cli chat --v3 --agent safety-reviewer --no-interactive \
+  --trust-tools=@ouija-lab,fs_read,read --trust-workspace "Review <what>"
+```
+
+`--v3` is needed in non-interactive mode, where the default engine (v2) does
+not load v3-format agents. The first full run is in
+`.kiro/specs/head-motion/safety-review.md`.
 
 ## MCP server: `ouija-lab` (`tools/ouija-lab/`)
 

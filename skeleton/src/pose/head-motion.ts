@@ -34,7 +34,7 @@ import {
   type TargetSpec,
 } from "./targeting.js";
 import { createDwell, resetDwell, tickDwell, type DwellState } from "./dwell.js";
-import { createJerk, feedJerk, type JerkState } from "./jerk.js";
+import { createJerk, feedJerk, resetJerk, type JerkState } from "./jerk.js";
 import { edgeBands, inEdgeBand, nextEdgeEvent, type EdgeBands } from "./edge-warning.js";
 import { distanceFromSpread, type PoseSource } from "./pose-source.js";
 import {
@@ -77,10 +77,14 @@ export class HeadMotionEngine {
   private calibrationRes: CalibrationResult | null = null;
   private range: SafeRange = FALLBACK_RANGE;
   private bands: EdgeBands = edgeBands(FALLBACK_RANGE, DEFAULT_CONFIG.edgeBandFraction);
+  private specs: ReadonlyArray<TargetSpec> = [];
   private placed: PlacedTarget[] = [];
   private paused = false;
   private pauseReason: HeadMotionPauseReason | null = null;
+  /** The automatic pause (jerk, stale, unreliable) in force, if any. */
+  private safetyReason: SafetyPauseReason | null = null;
   private edgeAxis: Axis | null = null;
+  /** The player's own pause; held independently of any safety pause. */
   private manualPause = false;
   private disposed = false;
 
@@ -139,7 +143,11 @@ export class HeadMotionEngine {
 
   /** Set targets (prescribed angles in degrees); placed clamped inside the range. */
   setTargets(targets: ReadonlyArray<TargetSpec>): void {
-    this.placed = targets.map((t) => placeTarget(t, this.range));
+    this.specs = [...targets];
+    // Holds happen comfortably inside the range: centre one band-width inside
+    // the edge-warning band, whole zone inside the band's inner edge.
+    const margin = 2 * this.config.edgeBandFraction;
+    this.placed = targets.map((t) => placeTarget(t, this.range, margin));
     this.dwellStates.clear();
     for (const t of this.placed) this.dwellStates.set(t.id, createDwell(this.config.dwellMs));
   }
@@ -149,29 +157,28 @@ export class HeadMotionEngine {
   }
 
   private recastTargets(): void {
-    if (this.placed.length > 0) {
-      // Re-clamp under the new range. Target ids are preserved.
-      const specs: TargetSpec[] = this.placed.map((t) => ({
-        id: t.id,
-        angles: t.angles,
-        zoneRadiusDeg: t.zoneRadiusDeg,
-      }));
-      this.setTargets(specs);
-    }
+    // Re-place from the original specs so a wider range can restore them.
+    if (this.specs.length > 0) this.setTargets(this.specs);
   }
 
   /** Player-reachable manual pause (plain control, not failure-framed). */
   pause(): void {
     this.manualPause = true;
-    this.setPaused("manual");
+    // Do not bank dwell time across the pause, and do not carry an edge cue over it.
+    this.resetPlay();
+    // Keep the reason of a pause already in force (safety pauses stay visible).
+    if (!this.paused) this.setPaused("manual");
   }
 
-  /** Resume from a manual pause only; safety pauses clear themselves. */
+  /**
+   * Release the player's own pause. A safety pause (jerk, stale, unreliable
+   * data) is never released from here; it clears itself, only once the head
+   * is back near neutral and moving smoothly.
+   */
   resume(): void {
-    if (this.pauseReason === "manual") {
-      this.manualPause = false;
-      this.clearPause();
-    }
+    if (!this.manualPause) return;
+    this.manualPause = false;
+    if (this.safetyReason === null && this.pauseReason === "manual") this.clearPause();
   }
 
   quit(): void {
@@ -228,11 +235,11 @@ export class HeadMotionEngine {
     const latest = this.pose.latest();
 
     // Watchdog: never guess.
-    if (latest === null || now - latest.t > this.config.stalenessMs) {
+    if (latest === null || !Number.isFinite(latest.t) || now - latest.t > this.config.stalenessMs) {
       this.freeze("stale-pose");
       return;
     }
-    if (!latest.reliable) {
+    if (!latest.reliable || !isFiniteAngles(latest.angles)) {
       this.freeze("unreliable-pose");
       return;
     }
@@ -244,7 +251,7 @@ export class HeadMotionEngine {
       distanceEstimate: distanceFromSpread(latest.faceSpread, this.config.nominalDistanceM),
     };
 
-    const safetyPaused = this.pauseReason === "jerk" || this.pauseReason === "stale-pose" || this.pauseReason === "unreliable-pose";
+    const safetyPaused = this.safetyReason !== null;
 
     const jerk = feedJerk(this.jerk, sample);
     if (jerk.pause) {
@@ -254,7 +261,13 @@ export class HeadMotionEngine {
 
     // Resume from a safety pause: fresh, reliable, near-neutral, slow.
     if (safetyPaused && jerk.resumeEligible) {
-      this.clearPause();
+      this.safetyReason = null;
+      if (this.manualPause) {
+        // The player is still holding their own pause: stay paused.
+        this.pauseReason = "manual";
+      } else {
+        this.clearPause();
+      }
     } else if (safetyPaused) {
       // Frozen: no dwell, no scoring, no edge warnings while paused.
       return;
@@ -298,15 +311,28 @@ export class HeadMotionEngine {
     this.edgeAxis = current;
   }
 
-  private freeze(reason: HeadMotionPauseReason): void {
+  private freeze(reason: SafetyPauseReason): void {
+    this.safetyReason = reason;
     this.setPaused(reason);
-    // Freeze the planchette: reset dwell progress and stop scoring.
+    this.resetPlay();
+    // After a gap in the data (stale or unreliable), the jerk detector must
+    // not credit the gap as calm time toward the resume condition.
+    if (reason !== "jerk") resetJerk(this.jerk);
+  }
+
+  /** Freeze the planchette: reset dwell progress and edge-cue latch. */
+  private resetPlay(): void {
     for (const st of this.dwellStates.values()) resetDwell(st);
     this.edgeAxis = null;
   }
 }
 
+function isFiniteAngles(a: HeadAngles): boolean {
+  return Number.isFinite(a.yaw) && Number.isFinite(a.pitch) && Number.isFinite(a.roll);
+}
+
 type HeadMotionPauseReason = Extract<HeadMotionEvent, { type: "pause" }>["reason"];
+type SafetyPauseReason = "jerk" | "stale-pose" | "unreliable-pose";
 
 /**
  * Development helper: a smoothed-angle "at a glance" summary, pure.

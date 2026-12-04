@@ -15,12 +15,13 @@ import { FakeClock } from "../../../skeleton/src/pose/clock.js";
 import { FakePoseSource } from "../../../skeleton/src/pose/pose-source.js";
 import { placeTarget, type TargetSpec } from "../../../skeleton/src/pose/targeting.js";
 import {
+  DEFAULT_CONFIG,
   FALLBACK_MAX,
   type HeadMotionConfig,
   type HeadMotionEvent,
   type PerAxisMax,
 } from "../../../skeleton/src/pose/types.js";
-import type { HeadAngles, SafeRange } from "../../../skeleton/src/angles.js";
+import { clampToSafeRange, type HeadAngles, type SafeRange } from "../../../skeleton/src/angles.js";
 
 export interface TracePoint {
   /** Monotonic ms; defaults to 30 Hz spacing. */
@@ -331,10 +332,9 @@ export function runSimulation(input: SimInput): SimReport {
   const placedById = new Map(placed.map((p) => [p.id, p.angles]));
   const targets: TargetReport[] = specs.map((spec) => {
     const placedAngles = placedById.get(spec.id) ?? spec.angles;
-    const clampedAxes: string[] = [];
-    if (placedAngles.yaw !== spec.angles.yaw) clampedAxes.push("yaw");
-    if (placedAngles.pitch !== spec.angles.pitch) clampedAxes.push("pitch");
-    if (placedAngles.roll !== spec.angles.roll) clampedAxes.push("roll");
+    // Out of range = the request lies beyond the calibrated range. The engine
+    // also moves targets inward for comfort; that is not "out of reach".
+    const clampedAxes = beyondRangeAxes(spec.angles, derived.range);
     return {
       id: spec.id,
       requested: spec.angles,
@@ -362,6 +362,16 @@ export function runSimulation(input: SimInput): SimReport {
     tracePoints: samples.length,
     traceDurationMs: samples.length > 0 ? samples[samples.length - 1].t : 0,
   };
+}
+
+/** Axes on which a requested angle lies beyond the calibrated range. */
+function beyondRangeAxes(requested: HeadAngles, range: SafeRange): string[] {
+  const inside = clampToSafeRange(requested, range);
+  const out: string[] = [];
+  if (inside.yaw !== requested.yaw) out.push("yaw");
+  if (inside.pitch !== requested.pitch) out.push("pitch");
+  if (inside.roll !== requested.roll) out.push("roll");
+  return out;
 }
 
 /** Reachability check without a trace: real placeTarget clamping only. */
@@ -393,11 +403,9 @@ export function checkReach(input: { safeRange?: SafeRange; prescription?: Partia
     const placed = placeTarget(
       { id, angles: requested, zoneRadiusDeg: t.zoneRadiusDeg ?? DEFAULT_ZONE_DEG },
       range,
+      2 * DEFAULT_CONFIG.edgeBandFraction, // same comfort margin the engine applies
     ).angles;
-    const clampedAxes: string[] = [];
-    if (placed.yaw !== requested.yaw) clampedAxes.push("yaw");
-    if (placed.pitch !== requested.pitch) clampedAxes.push("pitch");
-    if (placed.roll !== requested.roll) clampedAxes.push("roll");
+    const clampedAxes = beyondRangeAxes(requested, range);
     return {
       id,
       requested,

@@ -63,16 +63,16 @@ function calibrate(ctx: Ctx): void {
 }
 
 const TARGETS = [
-  { id: "left", angles: { yaw: -25, pitch: 0, roll: 0 } as Angles, zoneRadiusDeg: 6 },
-  { id: "right", angles: { yaw: 25, pitch: 0, roll: 0 } as Angles, zoneRadiusDeg: 6 },
+  { id: "left", angles: { yaw: -15, pitch: 0, roll: 0 } as Angles, zoneRadiusDeg: 6 },
+  { id: "right", angles: { yaw: 15, pitch: 0, roll: 0 } as Angles, zoneRadiusDeg: 6 },
   { id: "way-out", angles: { yaw: 80, pitch: 0, roll: 0 } as Angles, zoneRadiusDeg: 6 },
 ];
 
 /** Visit a target: gentle ramp in, hold past the dwell, gentle ramp out. */
 function visitTarget(ctx: Ctx, sign: 1 | -1): void {
-  for (const yaw of ramp(0, sign * 25, 6)) step(ctx, { yaw, pitch: 0, roll: 0 });
-  for (let i = 0; i < 16; i++) step(ctx, { yaw: sign * 25, pitch: 0, roll: 0 });
-  for (const yaw of ramp(sign * 25, 0, 6)) step(ctx, { yaw, pitch: 0, roll: 0 });
+  for (const yaw of ramp(0, sign * 15, 6)) step(ctx, { yaw, pitch: 0, roll: 0 });
+  for (let i = 0; i < 16; i++) step(ctx, { yaw: sign * 15, pitch: 0, roll: 0 });
+  for (const yaw of ramp(sign * 15, 0, 6)) step(ctx, { yaw, pitch: 0, roll: 0 });
   for (let i = 0; i < 4; i++) step(ctx, NEUTRAL);
 }
 
@@ -91,7 +91,7 @@ describe("HeadMotionEngine integration", () => {
 
     engine.setTargets(TARGETS);
     const placed = engine.activeTargets();
-    expect(placed.find((p) => p.id === "way-out")!.angles.yaw).toBe(30); // clamped, never beyond
+    expect(placed.find((p) => p.id === "way-out")!.angles.yaw).toBe(18); // clamped one band-width inside the +/-30 limit (2 x 10% of the 60 degree span), never beyond
 
     // Dwell selection on "right".
     visitTarget(ctx, 1);

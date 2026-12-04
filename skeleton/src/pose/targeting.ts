@@ -26,12 +26,54 @@ export interface PlacedTarget {
   readonly zoneRadiusDeg: number;
 }
 
-/** Place a target inside the calibrated safe range. Never exceeds it. */
-export function placeTarget(spec: TargetSpec, range: SafeRange): PlacedTarget {
+/**
+ * `range` pulled in by `fraction` of its span on each side, never past
+ * neutral: 0 stays inside, so the player can always rest there.
+ */
+function insetRange(range: SafeRange, fraction: number): SafeRange {
+  if (!(fraction > 0)) return range;
+  const lo = (min: number, max: number): number => Math.min(0, min + fraction * (max - min));
+  const hi = (min: number, max: number): number => Math.max(0, max - fraction * (max - min));
+  return {
+    minYaw: lo(range.minYaw, range.maxYaw),
+    maxYaw: hi(range.minYaw, range.maxYaw),
+    minPitch: lo(range.minPitch, range.maxPitch),
+    maxPitch: hi(range.minPitch, range.maxPitch),
+    minRoll: lo(range.minRoll, range.maxRoll),
+    maxRoll: hi(range.minRoll, range.maxRoll),
+  };
+}
+
+/**
+ * Place a target inside the calibrated safe range. Never exceeds it.
+ *
+ * The activation zone is part of the target: its radius is capped so that
+ * every head angle that selects the target is itself inside the range
+ * (a zone must not reward moving past the limit).
+ *
+ * `marginFraction` (default 0) keeps holds away from the extreme: the
+ * centre is clamped into the range pulled in by that fraction of its span
+ * per side, and the zone is capped by the range pulled in by half of it.
+ * The engine passes twice the edge-band fraction, so the centre sits one
+ * band-width inside the warning band and the whole zone stays inside the
+ * band's inner edge.
+ */
+export function placeTarget(spec: TargetSpec, range: SafeRange, marginFraction = 0): PlacedTarget {
+  const centre = clampToSafeRange(spec.angles, insetRange(range, marginFraction));
+  const zone = insetRange(range, marginFraction / 2);
+  const headroom = Math.min(
+    centre.yaw - zone.minYaw,
+    zone.maxYaw - centre.yaw,
+    centre.pitch - zone.minPitch,
+    zone.maxPitch - centre.pitch,
+    centre.roll - zone.minRoll,
+    zone.maxRoll - centre.roll,
+  );
   return {
     id: spec.id,
-    angles: clampToSafeRange(spec.angles, range),
-    zoneRadiusDeg: spec.zoneRadiusDeg,
+    angles: centre,
+    // A NaN radius selects nothing; make that explicit as an empty zone.
+    zoneRadiusDeg: Number.isNaN(spec.zoneRadiusDeg) ? 0 : Math.max(0, Math.min(spec.zoneRadiusDeg, headroom)),
   };
 }
 

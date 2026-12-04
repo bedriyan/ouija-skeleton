@@ -42,6 +42,17 @@ export function createJerk(cfg: JerkConfig): JerkState {
   return { cfg, prev: null, velocity: null, slowForMs: 0 };
 }
 
+/**
+ * Forget the previous sample and the calm streak. Call after a gap in the
+ * data: the time inside the gap was not observed, so it cannot count as
+ * smooth, near-neutral motion.
+ */
+export function resetJerk(st: JerkState): void {
+  st.prev = null;
+  st.velocity = null;
+  st.slowForMs = 0;
+}
+
 function absMax(a: { yaw: number; pitch: number; roll: number }): number {
   return Math.max(Math.abs(a.yaw), Math.abs(a.pitch), Math.abs(a.roll));
 }
