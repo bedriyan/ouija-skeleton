@@ -1,29 +1,22 @@
 /**
  * Recipe loading for Ouija Lab.
  *
- * A recipe.json is the generated-game manifest the forge will emit
- * (skeleton/forge, still to come). The lab reads one when asked, so
- * Kiro can simulate a game straight from its recipe. The schema is
- * also what .kiro/hooks recipe validation enforces on save.
+ * A recipe.json is the generated-game manifest the forge writes and the player
+ * loads (skeleton/src/runtime/recipe.ts is the schema, documented in
+ * skeleton/src/runtime/RECIPE.md). The lab validates with that same schema
+ * and derives targets with the runtime's own layout code, so what Kiro
+ * simulates is what a player gets. Nothing is copied from the runtime.
  */
 
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { HeadAngles, SafeRange } from "../../../skeleton/src/angles.js";
-import type { PerAxisMax } from "../../../skeleton/src/pose/types.js";
+import { DEFAULT_CONFIG, type PerAxisMax } from "../../../skeleton/src/pose/types.js";
+import { targetMarginFraction } from "../../../skeleton/src/pose/targeting.js";
+import { calibrationMax, prescriptionMax, targetsForQuestion } from "../../../skeleton/src/runtime/layout.js";
+import { parseRecipe, type Recipe } from "../../../skeleton/src/runtime/recipe.js";
 import type { SimTarget, TracePoint } from "./simulate.js";
-
-export interface Recipe {
-  readonly name: string;
-  readonly game?: string;
-  readonly prescription?: Partial<PerAxisMax>;
-  readonly safeRange?: SafeRange;
-  readonly targets: ReadonlyArray<SimTarget>;
-  readonly assets?: Readonly<Record<string, string>>;
-  readonly ghostLines?: Readonly<Record<string, string>>;
-  readonly [k: string]: unknown;
-}
 
 const here = () => dirname(fileURLToPath(import.meta.url));
 export const repoRoot = () => resolve(here(), "..", "..", "..");
@@ -32,35 +25,63 @@ export function resolveRecipePath(p: string): string {
   return resolve(repoRoot(), p);
 }
 
+/** Read and validate a game's recipe.json with the runtime's schema. Throws with every problem listed. */
 export function loadRecipe(p: string): Recipe {
   const file = resolveRecipePath(p);
-  const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
-  if (typeof raw !== "object" || raw === null) throw new Error(`recipe is not a JSON object: ${file}`);
-  const r = raw as Record<string, unknown>;
-  if (typeof r.name !== "string" || r.name.length === 0) throw new Error("recipe.name must be a non-empty string");
-  if (!Array.isArray(r.targets) || r.targets.length === 0) throw new Error("recipe.targets must be a non-empty array");
-  const targets: SimTarget[] = [];
-  for (const t of r.targets as Array<Record<string, unknown>>) {
-    if (typeof t.id !== "string" || t.id.length === 0) throw new Error("every recipe target needs a non-empty id");
-    const a = t.angles as Record<string, unknown> | undefined;
-    if (typeof a !== "object" || a === null) throw new Error(`target ${String(t.id)} needs angles {yaw, pitch, roll} in degrees`);
-    const angles: HeadAngles = {
-      yaw: numOr(a.yaw, "yaw"),
-      pitch: numOr(a.pitch, "pitch"),
-      roll: numOr(a.roll, "roll"),
-    };
-    targets.push({
-      id: t.id,
-      angles,
-      zoneRadiusDeg: typeof t.zoneRadiusDeg === "number" ? t.zoneRadiusDeg : undefined,
-    });
+  const res = parseRecipe(readFileSync(file, "utf8"));
+  if (!res.ok) {
+    throw new Error(`${p} is not a valid recipe:\n` + res.errors.map((e) => `  - ${e.path || "(root)"}: ${e.message}`).join("\n"));
   }
-  return { ...r, name: r.name, targets } as Recipe;
+  return res.recipe;
 }
 
-function numOr(v: unknown, axis: string): number {
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  throw new Error(`target angle ${axis} must be a finite number (degrees)`);
+export interface RecipeSimInput {
+  readonly recipe: Recipe;
+  /** The range the targets were placed in: the caller's, or the one a player who reaches the warm-up goal would have. */
+  readonly safeRange: SafeRange;
+  /** Per-axis prescription (with the warm-up headroom), as the player passes it to the engine. */
+  readonly prescription: Partial<PerAxisMax>;
+  readonly targets: ReadonlyArray<SimTarget>;
+  /** Options the layout could not place safely in this range (id = question/option). */
+  readonly unusable: ReadonlyArray<string>;
+  readonly note: string;
+}
+
+/**
+ * Targets for every option of every question (or one question), placed by the
+ * runtime's `targetsForQuestion` with the engine's margin. Target ids are
+ * `<questionId>/<optionId>`.
+ */
+export function recipeSimInput(recipe: Recipe, opts: { safeRange?: SafeRange; questionId?: string } = {}): RecipeSimInput {
+  const cal = calibrationMax(recipe);
+  const range: SafeRange = opts.safeRange ?? {
+    minYaw: -cal.yaw,
+    maxYaw: cal.yaw,
+    minPitch: -cal.pitch,
+    maxPitch: cal.pitch,
+    minRoll: -cal.roll,
+    maxRoll: cal.roll,
+  };
+  const questions = opts.questionId ? recipe.questions.filter((q) => q.id === opts.questionId) : recipe.questions;
+  if (questions.length === 0) throw new Error(`no question with id "${opts.questionId}" in the recipe`);
+  const margin = targetMarginFraction(DEFAULT_CONFIG.edgeBandFraction);
+  const targets: SimTarget[] = [];
+  const unusable: string[] = [];
+  for (const q of questions) {
+    const t = targetsForQuestion(q, recipe, range, margin);
+    for (const p of t.placed) targets.push({ id: `${q.id}/${p.id}`, angles: p.angles as HeadAngles, zoneRadiusDeg: p.zoneRadiusDeg });
+    for (const o of t.unusable) unusable.push(`${q.id}/${o.id}`);
+  }
+  return {
+    recipe,
+    safeRange: range,
+    prescription: cal,
+    targets,
+    unusable,
+    note: opts.safeRange
+      ? "safeRange given by the caller"
+      : `safeRange assumed: the player reaches the warm-up goal (prescription ${JSON.stringify(prescriptionMax(recipe))} plus headroom)`,
+  };
 }
 
 /** Gentle 30 Hz trace helpers so callers can describe movement compactly. */

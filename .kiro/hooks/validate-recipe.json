@@ -3,14 +3,14 @@
   "hooks": [
     {
       "name": "validate-recipe-on-save",
-      "description": "When a recipe.json under apps/ is saved, validate it (safe range includes neutral, targets inside the range) and check that every asset it mentions exists.",
+      "description": "When a game's recipe.json (under apps/ or the player's bundled games) is saved, validate it with the runtime's schema and check that every audio and image file it names exists.",
       "trigger": "PostFileSave",
-      "matcher": "(^|/)apps/.+/recipe\\.json$",
+      "matcher": "(^|/)(apps/[^/]+|skeleton/player/public/games/[^/]+)/recipe\\.json$",
       "action": {
         "type": "command",
         "command": "node tools/hooks/validate-recipe.mjs"
       },
-      "timeout": 30,
+      "timeout": 60,
       "enabled": true
     }
   ]

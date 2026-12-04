@@ -11,6 +11,8 @@ inclusion: always
 - **Vitest** for tests, **fast-check** for property-based tests of anything
   numeric or generative (angle math, game generation, target selection).
 - npm workspaces: the engine in `skeleton/`, generated games in `apps/*`.
+- The player is built with `npm run build:player` and deployed as static files
+  (Vercel). HTTPS is needed for the camera.
 
 ## Units and coordinates
 
@@ -28,11 +30,19 @@ inclusion: always
 - Only derived, non-identifying game events (score, question answered) may
   leave the page, and only if the generated app explicitly asks for it.
 
-## Keys and secrets
+## Models, keys and secrets
 
-- API keys only in the **serverless function** (e.g. Netlify/Vercel function
-  under `skeleton/server/` or the generated app's `api/`), read from
-  environment variables. Keys are never shipped to the client bundle, never
-  inlined, and never committed.
-- `.env` is gitignored. If a key is ever needed client-side through a
-  function, the client calls the function; it never sees the key.
+- **Open-source models, run locally.** The game-forge (`skeleton/src/forge/`,
+  `npm run forge`) writes games with local open-source models through the
+  `llm-gen`, `voice-gen` and `flux-gen` commands on the author's machine. It
+  needs no API key. Gemini is an optional, off-by-default provider
+  (`--provider gemini`) for someone who prefers it.
+- **The live site calls no model.** The player in `skeleton/player/` is static
+  files: no serverless function, no API route, no key, no network call to any
+  model. Nothing under `skeleton/src` outside the forge may import the forge or
+  mention a key (a test enforces this).
+- If the optional Gemini provider is used, `GEMINI_API_KEY` is read from the
+  environment or a gitignored `.env`, only by the forge CLI. Keys are never
+  shipped to a client bundle, never inlined, never committed, and never
+  deployed.
+- `.env` is gitignored and stays out of every commit and deployment.

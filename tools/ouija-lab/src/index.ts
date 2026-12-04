@@ -18,7 +18,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { runSimulation, checkReach } from "./simulate.js";
-import { loadRecipe, rampTrace } from "./recipe.js";
+import { loadRecipe, rampTrace, recipeSimInput } from "./recipe.js";
 
 const angles = z.object({
   yaw: z.number().min(-90).max(90).describe("degrees, 0 = neutral"),
@@ -73,6 +73,7 @@ const server = new McpServer({ name: "ouija-lab", version: "0.1.0" });
 /** Shared target/range resolution: inline input, or a recipe.json path. */
 async function resolveInput(args: {
   recipePath?: string;
+  questionId?: string;
   safeRange?: z.infer<typeof safeRange>;
   prescription?: z.infer<typeof prescription>;
   targets?: z.infer<typeof targets>;
@@ -81,17 +82,13 @@ async function resolveInput(args: {
   let presc = args.prescription;
   let tgts = args.targets;
   if (args.recipePath) {
-    const recipe = loadRecipe(args.recipePath);
-    range ??= recipe.safeRange;
-    presc ??= recipe.prescription;
-    tgts ??= recipe.targets.map((t) => ({
-      id: t.id,
-      angles: t.angles,
-      zoneRadiusDeg: t.zoneRadiusDeg,
-    }));
+    const sim = recipeSimInput(loadRecipe(args.recipePath), { safeRange: args.safeRange, questionId: args.questionId });
+    range ??= sim.safeRange;
+    presc ??= sim.prescription;
+    tgts ??= [...sim.targets];
   }
   if (!tgts || tgts.length === 0) {
-    throw new Error("give me targets (inline) or a recipePath whose recipe has targets");
+    throw new Error("give me targets (inline) or a recipePath to a game in the current recipe format");
   }
   return { range, presc, tgts };
 }
@@ -107,7 +104,8 @@ server.registerTool(
       "dwell progress, where the jerk pause kicked in and when play resumed, and where edge warnings fired " +
       "(axis + ghost cue). Uses the real head-motion engine from skeleton/src/pose.",
     inputSchema: {
-      recipePath: z.string().optional().describe("repo-relative path to a generated game's recipe.json"),
+      recipePath: z.string().optional().describe("repo-relative path to a generated game's recipe.json (current recipe format). Targets come from the runtime's layout; ids are <questionId>/<optionId>"),
+      questionId: z.string().optional().describe("with recipePath: only this question's targets"),
       safeRange: safeRange.optional(),
       prescription: prescription.optional().describe("per-axis prescribed maximums in degrees (physiotherapist)"),
       calibrateFromTrace: z
@@ -159,6 +157,7 @@ server.registerTool(
       "or a recipePath, plus targets.",
     inputSchema: {
       recipePath: z.string().optional(),
+      questionId: z.string().optional(),
       safeRange: safeRange.optional(),
       prescription: prescription.optional(),
       targets: targets.optional(),

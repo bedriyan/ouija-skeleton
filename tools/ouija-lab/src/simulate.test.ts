@@ -68,8 +68,8 @@ describe("ouija-lab simulation", () => {
     const t = rep.targets.find((x) => x.id === "way-out")!;
     expect(t.outOfRange).toBe(true);
     expect(t.clampedAxes).toEqual(["yaw"]);
-    // Clamped inside the +/-20 range and one band-width in from the limit.
-    expect(t.placed.yaw).toBe(12);
+    // Clamped inside the +/-20 range, 1.25 band-widths (12.5% of the span) in from the limit.
+    expect(t.placed.yaw).toBe(15);
     expect(rep.outOfReach).toEqual(["way-out"]);
   });
 
@@ -112,7 +112,7 @@ describe("ouija-lab simulation", () => {
     const rep = runSimulation({
       prescription: { yaw: 10, pitch: 5, roll: 5 },
       targets: [{ id: "left", angles: { yaw: -9, pitch: 0, roll: 0 }, zoneRadiusDeg: 4 }],
-      trace: visit(-6, 2500), // the engine places the -9 request at -6, inside the comfort margin
+      trace: visit(-7.5, 2500), // the engine places the -9 request at -7.5, inside the comfort margin
     });
     expect(rep.rangeSource).toBe("prescription");
     expect(rep.safeRange.minYaw).toBe(-10);
