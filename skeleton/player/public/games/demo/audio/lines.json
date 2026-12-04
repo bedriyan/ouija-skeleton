@@ -1,0 +1,173 @@
+{
+  "note": "Source of every voiced line. Regenerate with: node skeleton/scripts/make-demo-voices.mjs (default voice and ghost effect, only emotion and seed vary). 'seed' is the one that passed the transcript check.",
+  "lines": [
+    {
+      "id": "intro",
+      "file": "ghost/intro.wav",
+      "text": "Three questions tonight. Answer each by turning your head toward it, and hold still while the ring fills.",
+      "emotion": "calm, welcoming, slow and hushed",
+      "seed": 1
+    },
+    {
+      "id": "q1-prompt",
+      "file": "ghost/q1-prompt.wav",
+      "text": "Which writer gave us a raven with exactly one word of vocabulary: \"Nevermore\"?",
+      "emotion": "hushed, dry, a little wry",
+      "seed": 2
+    },
+    {
+      "id": "q1-hint",
+      "file": "ghost/q1-hint.wav",
+      "text": "He also wrote of a heart that beat beneath the floorboards. Quite a tenant.",
+      "emotion": "low, conspiratorial whisper",
+      "seed": 1
+    },
+    {
+      "id": "q1-correct",
+      "file": "ghost/q1-correct.wav",
+      "text": "Correct. The raven approves, in its limited way. Return to the middle.",
+      "emotion": "warm, pleased, quietly proud",
+      "seed": 1
+    },
+    {
+      "id": "q1-wrong",
+      "file": "ghost/q1-wrong.wav",
+      "text": "Not that one. The raven sighed, quietly. Return to the middle for the next question.",
+      "emotion": "soft, kind, reassuring",
+      "seed": 1
+    },
+    {
+      "id": "q2-prompt",
+      "file": "ghost/q2-prompt.wav",
+      "text": "In which English seaside town does Count Dracula first step ashore?",
+      "emotion": "hushed, slow, mysterious",
+      "seed": 1
+    },
+    {
+      "id": "q2-hint",
+      "file": "ghost/q2-hint.wav",
+      "text": "A fishing town in Yorkshire, with a ruined abbey on the cliff. Very good for brooding.",
+      "emotion": "low, conspiratorial whisper",
+      "seed": 1
+    },
+    {
+      "id": "q2-correct",
+      "file": "ghost/q2-correct.wav",
+      "text": "Correct. Even a vampire likes a sea view. Return to the middle.",
+      "emotion": "warm, pleased, quietly proud",
+      "seed": 1
+    },
+    {
+      "id": "q2-wrong",
+      "file": "ghost/q2-wrong.wav",
+      "text": "Not that one. The Count did not pack for it. Return to the middle for the next question.",
+      "emotion": "soft, kind, reassuring",
+      "seed": 1
+    },
+    {
+      "id": "q3-prompt",
+      "file": "ghost/q3-prompt.wav",
+      "text": "Which former planet is named after the Roman god of the underworld?",
+      "emotion": "hushed, slow, mysterious",
+      "seed": 1
+    },
+    {
+      "id": "q3-hint",
+      "file": "ghost/q3-hint.wav",
+      "text": "It was demoted in 2006, and has been sulking in the dark ever since.",
+      "emotion": "low, conspiratorial whisper",
+      "seed": 1
+    },
+    {
+      "id": "q3-correct",
+      "file": "ghost/q3-correct.wav",
+      "text": "Correct. Small, cold, and still better company than most. Return to the middle.",
+      "emotion": "warm, pleased, quietly proud",
+      "seed": 1
+    },
+    {
+      "id": "q3-wrong",
+      "file": "ghost/q3-wrong.wav",
+      "text": "Not that one. It was Pluto, small and cold and far away. Return to the middle.",
+      "emotion": "soft, kind, reassuring",
+      "seed": 1
+    },
+    {
+      "id": "outro",
+      "file": "ghost/outro.wav",
+      "text": "The séance is over for tonight. Rest your neck, and come back whenever you like.",
+      "emotion": "calm, warm, unhurried, a gentle goodnight",
+      "seed": 1
+    },
+    {
+      "id": "edge-warning",
+      "file": "ghost/edge-warning.wav",
+      "text": "That's the edge of your range. Ease back toward the middle.",
+      "emotion": "very soft, gentle, calm, never alarmed",
+      "seed": 1
+    },
+    {
+      "id": "slow-down",
+      "file": "ghost/slow-down.wav",
+      "text": "Slowly, now. The spirits prefer a gentle pace. Ease back toward the middle and we'll carry on.",
+      "emotion": "soft, patient, kind, unhurried",
+      "seed": 2
+    },
+    {
+      "id": "warmup-centre",
+      "file": "ghost/warmup-centre.wav",
+      "text": "Sit comfortably and look at the middle of the board. Hold still a moment while I find your centre.",
+      "emotion": "calm, slow, hushed, reassuring",
+      "seed": 1
+    },
+    {
+      "id": "warmup-start",
+      "file": "ghost/warmup-start.wav",
+      "text": "First, the board must learn your range. Move slowly, and stop wherever it feels comfortable.",
+      "emotion": "calm, slow, gentle",
+      "seed": 1
+    },
+    {
+      "id": "warmup-left",
+      "file": "ghost/warmup-left.wav",
+      "text": "Slowly turn your head to the left, only as far as is comfortable.",
+      "emotion": "slow, soft, soothing",
+      "seed": 1
+    },
+    {
+      "id": "warmup-right",
+      "file": "ghost/warmup-right.wav",
+      "text": "Now slowly turn your head to the right, only as far as is comfortable.",
+      "emotion": "slow, soft, soothing",
+      "seed": 1
+    },
+    {
+      "id": "warmup-down",
+      "file": "ghost/warmup-down.wav",
+      "text": "Gently lower your chin, only as far as is comfortable.",
+      "emotion": "slow, soft, soothing",
+      "seed": 1
+    },
+    {
+      "id": "warmup-up",
+      "file": "ghost/warmup-up.wav",
+      "text": "Gently lift your chin, only as far as is comfortable.",
+      "emotion": "slow, soft, soothing",
+      "seed": 1
+    },
+    {
+      "id": "warmup-reached",
+      "file": "ghost/warmup-reached.wav",
+      "text": "That's far enough. The board has noted it.",
+      "emotion": "soft, approving, calm",
+      "seed": 2
+    },
+    {
+      "id": "warmup-done",
+      "file": "ghost/warmup-done.wav",
+      "text": "The board now knows your range. Return to the middle, and the first question will rise.",
+      "emotion": "calm, warm, quietly encouraging",
+      "seed": 1
+    }
+  ]
+}
