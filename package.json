@@ -1,0 +1,16 @@
+{
+  "name": "ouija-skeleton",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Kiroween Skeleton Crew entry: a head-movement Ouija trivia game generator for neck-exercise prescriptions.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "skeleton",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace skeleton",
+    "test": "npm run test --workspace skeleton"
+  }
+}
