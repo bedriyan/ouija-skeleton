@@ -17,6 +17,13 @@ import type { AnswerOption, Direction, Movement, Question, Recipe, RecipeAxis } 
 
 /** Targets sit at most this fraction of the way to the range edge. */
 export const TARGET_FRACTION = 0.8;
+/**
+ * How far past the prescribed angle the warm-up may measure the player's
+ * comfortable range, so the prescribed angle can be a target with the edge
+ * margin still left inside it. Targets themselves never exceed the
+ * prescription; a player who stops sooner gets a smaller target.
+ */
+export const RANGE_HEADROOM = 4 / 3;
 /** A side of the range smaller than this cannot host a target. */
 export const MIN_USABLE_EDGE_DEG = 12;
 /** A placed target closer to neutral than this is not used (the player could select it while resting). */
@@ -107,10 +114,12 @@ export function zoneRadiusFor(magnitudeDeg: number): number {
 }
 
 /** Target angles for one option, or null if the calibrated side is too small to use safely. */
-export function optionAngles(movement: Movement, direction: Direction, range: SafeRange): HeadAngles | null {
+export function optionAngles(movement: Movement, direction: Direction, range: SafeRange, marginFraction = 0): HeadAngles | null {
   const edge = rangeEdge(range, movement.axis, direction);
   if (edge < MIN_USABLE_EDGE_DEG) return null;
-  const magnitude = Math.min(movement.angleDeg, TARGET_FRACTION * edge);
+  // With a margin, `placeTarget` pulls the target inside the range (once, not
+  // twice). Without one, keep the old fixed fraction so nothing sits at the edge.
+  const magnitude = Math.min(movement.angleDeg, marginFraction > 0 ? edge : TARGET_FRACTION * edge);
   const signed = direction === "positive" ? magnitude : -magnitude;
   return { yaw: 0, pitch: 0, roll: 0, [movement.axis]: signed } as unknown as HeadAngles;
 }
@@ -139,7 +148,7 @@ export function targetsForQuestion(q: Question, recipe: Recipe, range: SafeRange
   const unusable: AnswerOption[] = [];
   for (const o of q.options) {
     const mv = byId.get(o.movement);
-    const wanted = mv ? optionAngles(mv, o.direction, range) : null;
+    const wanted = mv ? optionAngles(mv, o.direction, range, marginFraction) : null;
     if (!mv || !wanted) {
       unusable.push(o);
       continue;
@@ -166,6 +175,13 @@ export function prescriptionMax(recipe: Recipe): { yaw: number; pitch: number; r
   const out = { yaw: 0, pitch: 0, roll: 0 };
   for (const m of recipe.movements) out[m.axis] = Math.max(out[m.axis], m.angleDeg);
   return out;
+}
+
+/** Per-axis limit for the warm-up: the prescription plus the headroom (never past the ±90° head bounds). */
+export function calibrationMax(recipe: Recipe): { yaw: number; pitch: number; roll: number } {
+  const p = prescriptionMax(recipe);
+  const up = (v: number): number => Math.min(90, v * RANGE_HEADROOM);
+  return { yaw: up(p.yaw), pitch: up(p.pitch), roll: up(p.roll) };
 }
 
 /** Axis/direction pairs the recipe actually asks for, in a stable order (drives calibration steps). */

@@ -18,6 +18,7 @@ import {
   usedSides,
   whisperLevel,
   zoneRadiusFor,
+  RANGE_HEADROOM,
 } from "./layout.js";
 import { recipeArb } from "./recipe-generators.js";
 
@@ -27,9 +28,19 @@ const rangeArb: fc.Arbitrary<SafeRange> = fc
   .map(([a, b, c, d, e, f]) => ({ minYaw: -a, maxYaw: b, minPitch: -c, maxPitch: d, minRoll: -e, maxRoll: f }));
 
 describe("layout", () => {
+  it("a 30 degree prescription gives a 30 degree target when the range has room, and 25 gives 25 once the warm-up range has the headroom", () => {
+    const wide = { minYaw: -45, maxYaw: 45, minPitch: -30, maxPitch: 30, minRoll: -20, maxRoll: 20 };
+    const mk = (deg: number) => ({ schemaVersion: 1 as const, title: "t", theme: { variant: "classic" as const }, dwellSeconds: 1, movements: [{ id: "m", axis: "yaw" as const, angleDeg: deg, reps: 5 }], questions: [{ id: "q", prompt: { text: "p" }, options: [{ id: "a", text: "a", movement: "m", direction: "positive" as const }, { id: "b", text: "b", movement: "m", direction: "negative" as const }], answer: "a" }] });
+    const r30 = mk(30);
+    expect(targetsForQuestion(r30.questions[0]!, r30, wide, 0.125).placed[0]!.angles.yaw).toBeCloseTo(30, 5);
+    const r25 = mk(25);
+    const tight = { ...wide, minYaw: -25 * RANGE_HEADROOM, maxYaw: 25 * RANGE_HEADROOM };
+    expect(targetsForQuestion(r25.questions[0]!, r25, tight, 0.125).placed[0]!.angles.yaw).toBeCloseTo(25, 5);
+  });
+
   it("property: every placed target is inside the range, at most 80 percent of the edge, never covers neutral, and matches the engine", () => {
     fc.assert(
-      fc.property(recipeArb, rangeArb, fc.constantFrom(0, 0.2), (recipe, range, margin) => {
+      fc.property(recipeArb, rangeArb, fc.constantFrom(0, 0.125), (recipe, range, margin) => {
         const byId = new Map(recipe.movements.map((m) => [m.id, m]));
         for (const q of recipe.questions) {
           const t = targetsForQuestion(q, recipe, range, margin);
@@ -43,7 +54,9 @@ describe("layout", () => {
             const mag = Math.abs(p.angles[mv.axis]);
             expect(mag).toBeGreaterThanOrEqual(MIN_TARGET_DEG);
             expect(mag).toBeLessThanOrEqual(mv.angleDeg + 1e-9);
-            expect(mag).toBeLessThanOrEqual(TARGET_FRACTION * rangeEdge(range, mv.axis, opt.direction) + 1e-9);
+            const sideEdge = rangeEdge(range, mv.axis, opt.direction);
+            if (margin === 0) expect(mag).toBeLessThanOrEqual(TARGET_FRACTION * sideEdge + 1e-9);
+            else expect(mag).toBeLessThanOrEqual(sideEdge + 1e-9);
             expect(Math.sign(p.angles[mv.axis])).toBe(opt.direction === "positive" ? 1 : -1);
             expect(p.zoneRadiusDeg).toBeLessThan(mag);
             // Every angle the zone accepts is inside the range.
@@ -55,7 +68,7 @@ describe("layout", () => {
             const mv = byId.get(o.movement)!;
             const edge = rangeEdge(range, mv.axis, o.direction);
             if (edge >= MIN_USABLE_EDGE_DEG) {
-              const c = placeTarget({ id: o.id, angles: { yaw: 0, pitch: 0, roll: 0, [mv.axis]: (o.direction === "positive" ? 1 : -1) * Math.min(mv.angleDeg, TARGET_FRACTION * edge) } as never, zoneRadiusDeg: 0 }, range, margin);
+              const c = placeTarget({ id: o.id, angles: { yaw: 0, pitch: 0, roll: 0, [mv.axis]: (o.direction === "positive" ? 1 : -1) * Math.min(mv.angleDeg, margin > 0 ? edge : TARGET_FRACTION * edge) } as never, zoneRadiusDeg: 0 }, range, margin);
               expect(Math.abs(c.angles[mv.axis])).toBeLessThan(MIN_TARGET_DEG);
             }
           }

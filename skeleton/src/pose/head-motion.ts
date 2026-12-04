@@ -30,6 +30,7 @@ import {
 import {
   angleToTarget,
   placeTarget,
+  targetMarginFraction,
   type PlacedTarget,
   type TargetSpec,
 } from "./targeting.js";
@@ -146,7 +147,7 @@ export class HeadMotionEngine {
     this.specs = [...targets];
     // Holds happen comfortably inside the range: centre one band-width inside
     // the edge-warning band, whole zone inside the band's inner edge.
-    const margin = 2 * this.config.edgeBandFraction;
+    const margin = targetMarginFraction(this.config.edgeBandFraction);
     this.placed = targets.map((t) => placeTarget(t, this.range, margin));
     this.dwellStates.clear();
     for (const t of this.placed) this.dwellStates.set(t.id, createDwell(this.config.dwellMs));

@@ -91,7 +91,7 @@ describe("HeadMotionEngine integration", () => {
 
     engine.setTargets(TARGETS);
     const placed = engine.activeTargets();
-    expect(placed.find((p) => p.id === "way-out")!.angles.yaw).toBe(18); // clamped one band-width inside the +/-30 limit (2 x 10% of the 60 degree span), never beyond
+    expect(placed.find((p) => p.id === "way-out")!.angles.yaw).toBe(22.5); // clamped inside the +/-30 limit by 1.25 band-widths (12.5% of the 60 degree span), never beyond
 
     // Dwell selection on "right".
     visitTarget(ctx, 1);

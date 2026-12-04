@@ -27,7 +27,7 @@ import { clampToSafeRange, type HeadAngles, type SafeRange } from "../angles.js"
 import type { MonotonicClock } from "../pose/clock.js";
 import type { HeadMotionEngine } from "../pose/head-motion.js";
 import type { PoseSource } from "../pose/pose-source.js";
-import type { PlacedTarget } from "../pose/targeting.js";
+import { targetMarginFraction, type PlacedTarget } from "../pose/targeting.js";
 import type { HeadMotionEvent } from "../pose/types.js";
 import { restPose, type CenteredPoseSource } from "./centering.js";
 import { LINES, calibrationPrompt, pauseLine, pauseResumesItself, pauseShort, sideCue, warmupVoiceId, type PauseReason } from "./ghost-lines.js";
@@ -37,7 +37,7 @@ import {
   anglesToBoard,
   defaultAnchors,
   focusOf,
-  prescriptionMax,
+  calibrationMax,
   rangeFitsRecipe,
   targetsForQuestion,
   usedSides,
@@ -290,7 +290,7 @@ export class GameSession {
     private readonly d: GameSessionDeps,
   ) {
     this.t = { ...DEFAULT_TIMINGS, ...d.timings };
-    const max = prescriptionMax(recipe);
+    const max = calibrationMax(recipe);
     this.steps = usedSides(recipe).map((s) => ({ ...s, goal: max[s.axis] }));
     this.prescribedReps = recipe.movements.reduce((n, m) => n + m.reps, 0);
     for (const q of recipe.questions) for (const o of q.options) this.movementOf.set(`${q.id}/${o.id}`, o.movement);
@@ -298,7 +298,7 @@ export class GameSession {
 
   /** The engine's target margin (HeadMotionEngine.setTargets uses twice the edge band). */
   private get margin(): number {
-    return 2 * this.d.engine.config.edgeBandFraction;
+    return targetMarginFraction(this.d.engine.config.edgeBandFraction);
   }
 
   get currentPhase(): Phase {
@@ -406,7 +406,7 @@ export class GameSession {
     this.phase = "calibrating";
     this.stepIndex = 0;
     this.d.view.setWaiting("warmup");
-    this.d.engine.startCalibration(prescriptionMax(this.recipe));
+    this.d.engine.startCalibration(calibrationMax(this.recipe));
     this.showStep();
   }
 

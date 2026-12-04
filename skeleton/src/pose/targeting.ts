@@ -45,6 +45,15 @@ function insetRange(range: SafeRange, fraction: number): SafeRange {
 }
 
 /**
+ * Margin used for holds: 1.25 band-widths in from the edge, so the centre sits
+ * just inside the edge-warning band and a prescribed angle stays close to
+ * itself when the range allows it. The engine and the runtime must agree.
+ */
+export function targetMarginFraction(edgeBandFraction: number): number {
+  return 1.25 * edgeBandFraction;
+}
+
+/**
  * Place a target inside the calibrated safe range. Never exceeds it.
  *
  * The activation zone is part of the target: its radius is capped so that

@@ -12,7 +12,7 @@ import { GameSession } from "../src/runtime/game-session.js";
 import { describeLoadError, httpGameSource, loadGame, type LoadedGame } from "../src/runtime/game-folder.js";
 import { LINES } from "../src/runtime/ghost-lines.js";
 import { InputPoseSource } from "../src/runtime/input-pose-source.js";
-import { prescriptionMax } from "../src/runtime/layout.js";
+import { calibrationMax } from "../src/runtime/layout.js";
 import { ENGINE_MOTION } from "../src/runtime/motion-tuning.js";
 import { IndexedDbSessionStore } from "../src/runtime/session-store-idb.js";
 import { WebAudioSounds } from "../src/runtime/sounds.js";
@@ -137,7 +137,7 @@ async function main(): Promise<void> {
       pose,
       clock: systemClock,
       // Only a genuinely sudden jerk pauses; brisk movement gets a gentle hint (motion-tuning.ts).
-      config: { ...ENGINE_MOTION, dwellMs: recipe.dwellSeconds * 1000, prescription: prescriptionMax(recipe) },
+      config: { ...ENGINE_MOTION, dwellMs: recipe.dwellSeconds * 1000, prescription: calibrationMax(recipe) },
     });
     let ended = false;
     const session = new GameSession(recipe, {
