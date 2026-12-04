@@ -173,7 +173,14 @@ export class BoardView implements GameView {
     this.introLine = el("h1", "intro-line");
     this.introActions = el("div", "intro-actions");
     this.introFoot = el("p", "intro-foot");
-    this.intro.append(this.introOrbSlot, this.introLine, this.introActions, this.introFoot);
+    const brand = el("div", "brand");
+    const logo = document.createElement("img");
+    logo.src = "./logo.png";
+    logo.alt = "";
+    logo.width = 40;
+    logo.height = 40;
+    brand.append(logo, el("span", undefined, "Spirit Board"));
+    this.intro.append(brand, this.introOrbSlot, this.introLine, this.introActions, this.introFoot);
     this.orb = new ThinkingOrbCanvas();
 
     this.overlay = el("div", "overlay");

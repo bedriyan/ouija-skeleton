@@ -1,0 +1,14 @@
+Asset: logo (favicon, apple-touch icon, start-screen logo)
+
+Prompt:
+A studio photo of a hand-made miniature: a single small wooden spirit-board planchette, a simple rounded heart-shaped pointer with one round clear lens in the middle, seen from directly above, centred, filling most of the frame, glowing softly with warm candle-amber light from within and a soft amber halo around it, on a plain flat seamless very dark midnight-navy background. Bold simple silhouette that stays readable when tiny. Clean, calm, premium product photography. No text, no letters, no numbers, no writing, no signs, no logos. No people, no figures, no faces, no ghosts, no gore.
+
+Model: zit
+Size: 512x512
+Seed: 4242
+Steps: 9 (zit default)
+Reference image: none
+
+Derived files (made by a script from image.png, Pillow LANCZOS downscale):
+skeleton/player/public/favicon-32.png (32x32), skeleton/player/public/favicon-16.png (16x16),
+skeleton/player/public/apple-touch-icon.png (180x180), skeleton/player/public/logo.png (128x128).
