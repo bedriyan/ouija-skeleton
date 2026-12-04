@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ["**/*.tsx", "**/*.css", "**/*.html", "apps/**/src/**", "skeleton/player/**", "skeleton/src/runtime/**", "skeleton/src/ghost-voice/**", "skeleton/src/forge/**"]
+fileMatchPattern: ["**/*.tsx", "**/*.css", "**/*.html", "apps/**/src/**", "skeleton/player/**", "skeleton/src/runtime/**", "skeleton/src/forge/**"]
 ---
 
 # UX voice
