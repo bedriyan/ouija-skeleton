@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": ["vite/client", "node"], "noEmit": true },
+  "include": [".", "../src/angles.ts", "../src/avatar"],
+  "exclude": ["../src/avatar/**/*.test.ts"]
+}

@@ -70,6 +70,14 @@ function alpha(s: SmoothingState, dtSec: number, dx: number): number {
 }
 
 function stepAxis(s: SmoothingState, axis: AxisState, t: number, raw: number): number {
+  // The engine ticks faster than some cameras deliver frames, so the same
+  // sample can arrive twice. A repeated (or older) sample carries no new
+  // information: return the previous output instead of resetting the filter
+  // to the raw value, which made the smoothed angle jump and tripped the
+  // jerk detector on gentle movement.
+  if (axis.filter.value !== null && axis.filter.lastT !== null && t <= axis.filter.lastT) {
+    return Math.min(axis.max, Math.max(axis.min, axis.filter.value));
+  }
   // Maintain the trailing raw window (inclusive of the current sample).
   const cutoff = t - s.windowMs;
   axis.buf.push({ t, v: raw });

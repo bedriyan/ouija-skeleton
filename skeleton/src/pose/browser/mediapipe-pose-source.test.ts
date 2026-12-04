@@ -5,16 +5,17 @@ import { describe, expect, it } from "vitest";
 import { geometryFromLandmarks } from "./mediapipe-pose-source.js";
 import { distanceFromSpread } from "../pose-source.js";
 
-// Hand-built normalized landmarks (MediaPipe FaceMesh indices):
-// 33 = left eye outer, 263 = right eye outer, 1 = nose tip,
-// 152 = chin, 10 = forehead.
+// Hand-built normalized landmarks (MediaPipe FaceMesh indices) in an
+// unmirrored camera image: 33 = the player's right eye outer corner (on the
+// image's left), 263 = the player's left eye outer corner (image right),
+// 1 = nose tip, 152 = chin, 10 = forehead.
 function face(opts: {
   eyeDy?: number;
   noseX?: number;
   noseY?: number;
 }): ReturnType<typeof geometryFromLandmarks> {
-  const l = { x: 0.4, y: 0.5 }; // left eye
-  const r = { x: 0.6, y: 0.5 + (opts.eyeDy ?? 0) }; // right eye
+  const l = { x: 0.4, y: 0.5 }; // landmark 33, image left
+  const r = { x: 0.6, y: 0.5 + (opts.eyeDy ?? 0) }; // landmark 263, image right
   const n = { x: 0.5 + (opts.noseX ?? 0), y: 0.5 + (opts.noseY ?? 0.07) }; // nose, rest drop 0.35*0.2=0.07
   const chin = { x: 0.5, y: 0.8 };
   const forehead = { x: 0.5, y: 0.3 };
@@ -37,14 +38,15 @@ describe("adapter angle math", () => {
     expect(g!.angles.roll).toBeCloseTo(0, 5);
   });
 
-  it("nose shifted right of the eye midpoint → positive yaw (head turned right)", () => {
-    const g = face({ noseX: 0.03 })!; // 0.15 interoculars right
+  it("nose shifted toward the image's left (the player's right) → positive yaw (head turned right)", () => {
+    const g = face({ noseX: -0.03 })!; // 0.15 interoculars toward image left
     expect(g.angles.yaw).toBeGreaterThan(10);
     expect(g.angles.pitch).toBeCloseTo(0, 5);
+    expect(face({ noseX: 0.03 })!.angles.yaw).toBeLessThan(-10);
   });
 
-  it("eye line tilted (right eye lower) → positive roll", () => {
-    const g = face({ eyeDy: 0.04 })!; // tan⁻¹(0.04/0.2) ≈ 11.3°
+  it("head tilted toward the right shoulder (player's right eye lower, so image-right eye higher) → positive roll", () => {
+    const g = face({ eyeDy: -0.04 })!; // tan⁻¹(0.04/0.2) ≈ 11.3°
     expect(g.angles.roll).toBeGreaterThan(5);
     expect(g.angles.roll).toBeLessThan(20);
   });

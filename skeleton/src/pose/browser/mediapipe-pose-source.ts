@@ -62,13 +62,18 @@ export function geometryFromLandmarks(
   const interocular = Math.hypot(dx, dy);
   if (interocular < 1e-6) return null;
 
-  // roll: eye-line tilt, right-hand rule around the view axis.
-  const roll = (Math.atan2(dy, dx) * 180) / Math.PI;
+  // The camera image is not mirrored: the player's right eye (landmark 33)
+  // sits on the image's left. Turning or tilting toward the player's right
+  // therefore moves landmarks toward the image's left, so the image-space
+  // measures are negated to match angles.ts (positive yaw = turn right,
+  // positive roll = tilt toward the right shoulder).
+  // roll: eye-line tilt.
+  const roll = -(Math.atan2(dy, dx) * 180) / Math.PI;
 
   // yaw: nose offset from the eye midpoint along the eye line's normal
   // (horizontal in a level face), normalized by interocular distance.
   const midX = (left.x + right.x) / 2;
-  const yaw = clamp90(((nose.x - midX) / interocular) * YAW_SCALE);
+  const yaw = clamp90(-((nose.x - midX) / interocular) * YAW_SCALE);
 
   // pitch: nose drop below the eye line relative to the rest pose
   // (drop < bias means the nose rode up → chin up → positive pitch).

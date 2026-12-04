@@ -1,0 +1,317 @@
+/*
+ * Calm, clean, premium. Onboarding is an empty dark screen with one line at a
+ * time. The game is the village filling the screen, with text only at the
+ * edges: one question line, labels on the landmarks, a small head in a
+ * corner, a small note in another. One accent: candle amber. Decorative
+ * motion is slow and stops under prefers-reduced-motion.
+ */
+
+:root {
+  --page: #0a0c13;
+  --surface: rgba(14, 17, 26, 0.86);
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.2);
+  --text: #f6f3ee;
+  --text-2: #c3c6d1;
+  --text-3: #8e93a2;
+  --accent: 255, 184, 102; /* candle amber, also the orb tint in orb.ts */
+  --accent-solid: rgb(var(--accent));
+  --right: 140, 214, 168;
+  /* The village picture's own edge colours (sampled from the art), so it melts into the page. */
+  --edge-top: rgb(49, 61, 78);
+  --edge-bottom: rgb(86, 101, 123);
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+[data-light="night"] { --edge-top: rgb(10, 15, 26); --edge-bottom: rgb(54, 67, 89); }
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--page);
+  color: var(--text);
+  font-family: var(--sans);
+  font-feature-settings: "tnum" 1;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+button { font: inherit; color: inherit; }
+
+.app { position: relative; height: 100vh; height: 100dvh; overflow: hidden; isolation: isolate; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- the scene, full screen ---------- */
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(var(--edge-top), var(--edge-bottom));
+  transition: opacity 1.2s var(--ease);
+}
+.stage-wrap { position: absolute; inset: 0; perspective: 1600px; transition: opacity 1.2s var(--ease), filter 1.2s var(--ease); }
+.stage { position: absolute; }
+.diorama { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 0.45s var(--ease); --dim: calc(1 - 0.3 * var(--focus, 0)); }
+.layer { position: absolute; pointer-events: none; }
+.layer.base { inset: 0; }
+.layer img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; user-select: none; }
+[data-scene="cut"] .layer.base {
+  -webkit-mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, #000 70%, transparent 100%);
+  mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, #000 70%, transparent 100%);
+}
+
+/* Onboarding: the scene waits in the dark. */
+[data-act="warmup"] .stage-wrap, [data-act="warmup"] .backdrop { opacity: 0; }
+[data-act="warmup"] .qline, [data-act="warmup"] .corner-head, [data-act="warmup"] .pins { opacity: 0; pointer-events: none; }
+
+/* Lighting: one image per lighting, crossfaded. */
+.diorama[data-light] .layer img[data-light] { opacity: 0; transition: opacity 1.6s var(--ease); }
+.diorama[data-light="dusk"] .layer img.img[data-light="dusk"]:not(.lit),
+.diorama[data-light="night"] .layer img.img[data-light="night"]:not(.lit) { opacity: 1; }
+
+/* Focus by light: the rest of the village dims a little. */
+.layer.base, .layer.piece { filter: brightness(var(--dim)) saturate(calc(0.75 + 0.25 * var(--dim))); transition: filter 0.5s var(--ease); }
+.layer.piece.focus, .layer.piece.right { filter: none; }
+.layer.piece img.lit { opacity: 0 !important; transition: opacity 0.5s var(--ease); }
+.diorama[data-light="dusk"] .layer.piece.focus img.lit[data-light="dusk"],
+.diorama[data-light="night"] .layer.piece.focus img.lit[data-light="night"],
+.layer.piece.focus img.lit:not([data-light]) { opacity: calc(0.35 + 0.65 * var(--lit, 0)) !important; }
+.diorama[data-light="dusk"] .layer.piece.right img.lit[data-light="dusk"],
+.diorama[data-light="night"] .layer.piece.right img.lit[data-light="night"],
+.layer.piece.right img.lit:not([data-light]) { opacity: 1 !important; }
+.paused .layer.base, .paused .layer.piece { filter: brightness(0.6) saturate(0.7); }
+
+/* Fallback: the bundled board laid down in isometric view. */
+.plane {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 62%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 24px;
+  background: #3a2a1d center / cover no-repeat;
+  transform: rotateX(58deg) rotateZ(45deg);
+  transform-style: preserve-3d;
+  box-shadow: 0 60px 80px rgba(0, 0, 0, 0.55);
+  filter: brightness(var(--dim));
+  transition: filter 0.5s var(--ease);
+}
+.plaque { border-radius: 50%; background: radial-gradient(circle at 50% 40%, #2a2220, #120e0d 70%); border: 2px solid rgba(255, 255, 255, 0.18); transition: box-shadow 0.5s var(--ease), border-color 0.5s var(--ease); }
+.plaque.focus, .plaque.right { border-color: var(--accent-solid); box-shadow: 0 0 calc(10px + 30px * var(--lit, 1)) rgba(var(--accent), calc(0.3 + 0.5 * var(--lit, 1))); }
+
+/* ---------- planchette ---------- */
+
+.planchette { position: absolute; left: 50%; top: 50%; z-index: 30; width: 6.5%; aspect-ratio: 1; translate: -50% -50%; transform: scaleY(0.58); pointer-events: none; }
+[data-scene="flat-board"] .planchette { width: 22%; transform: none; }
+.planchette svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pl-shadow { fill: rgba(0, 0, 0, 0.35); filter: blur(3px); }
+.pl-body { fill: rgba(250, 240, 225, 0.92); stroke: rgba(255, 255, 255, 0.6); stroke-width: 1.5; }
+.pl-lens { fill: rgba(30, 34, 48, 0.85); stroke: var(--accent-solid); stroke-width: 2; }
+.pl-glow { position: absolute; inset: -60%; border-radius: 50%; background: radial-gradient(circle, rgba(var(--accent), 0.45), rgba(var(--accent), 0.1) 45%, transparent 70%); opacity: calc(0.45 + 0.55 * var(--focus, 0)); transition: opacity 0.4s var(--ease), transform 1s var(--ease); }
+.planchette.edge .pl-glow { transform: scale(1.35); opacity: 1; }
+.planchette.frozen .pl-glow { opacity: 0.2; }
+.ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 4; }
+.ring-fill { fill: none; stroke: var(--accent-solid); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 289; stroke-dashoffset: 289; transform: rotate(-90deg); transform-origin: 50% 50%; }
+
+/* ---------- answers: labels on the landmarks ---------- */
+
+.pins { position: absolute; inset: 0; z-index: 20; pointer-events: none; transition: opacity 0.8s var(--ease); }
+.pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: min(36vw, 420px);
+  padding: 10px 20px 12px;
+  border-radius: 18px;
+  border: 1px solid var(--line-strong);
+  background: rgba(10, 12, 19, 0.78);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  text-align: center;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  transition: opacity 0.4s var(--ease), border-color 0.4s var(--ease), background 0.4s var(--ease), box-shadow 0.4s var(--ease);
+}
+.pin .cue { display: block; font-size: clamp(0.85rem, 1.1vw, 1rem); font-weight: 500; color: var(--text-3); }
+.pin .text { display: block; font-size: clamp(1.4rem, 2.4vw, 2.2rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; }
+.has-focus .pin:not(.focus):not(.right) { opacity: 0.5; }
+.pin.focus { border-color: rgba(var(--accent), calc(0.4 + 0.6 * var(--lit, 0))); background: linear-gradient(rgba(var(--accent), calc(0.16 * var(--lit, 0))), rgba(var(--accent), 0)) rgba(10, 12, 19, 0.82); box-shadow: 0 0 calc(44px * var(--lit, 0)) rgba(var(--accent), 0.25); }
+.pin.focus .cue { color: var(--accent-solid); }
+/* Dwell: an amber line runs around the held label as the hold fills (our own CSS). */
+.pin::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(from 0deg, var(--accent-solid) calc(var(--dwell, 0) * 1turn), transparent 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s var(--ease);
+}
+.pin.dwelling::after { opacity: 1; }
+.pin.right { border-color: rgba(var(--right), 0.9); background: linear-gradient(rgba(var(--right), 0.2), rgba(var(--right), 0.04)) rgba(10, 12, 19, 0.82); opacity: 1; }
+.revealed .pin:not(.right):not(.wrong) { opacity: 0.35; }
+.pin.wrong { opacity: 0.6; }
+
+/* ---------- the edges ---------- */
+
+.qline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 25;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 16px;
+  padding: clamp(14px, 2.4vmin, 28px) clamp(100px, 15vw, 300px) clamp(40px, 6vmin, 70px);
+  background: linear-gradient(rgba(6, 8, 13, 0.82), rgba(6, 8, 13, 0.45) 60%, transparent);
+  pointer-events: none;
+  transition: opacity 0.8s var(--ease);
+}
+.kicker { flex: none; font-size: clamp(0.95rem, 1.3vw, 1.1rem); font-weight: 500; color: rgb(var(--accent)); white-space: nowrap; }
+.kicker[hidden] { display: none; }
+.q-text { margin: 0; font-size: clamp(1.5rem, 2.5vw, 2.3rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; text-align: center; text-wrap: balance; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.6); }
+.q-text, .intro-line { opacity: 0; transition: opacity 0.9s var(--ease); }
+.q-text.in, .intro-line.in { opacity: 1; }
+.next-orb { flex: none; width: 40px; height: 40px; align-self: center; }
+.next-orb .orb { width: 40px; height: 40px; }
+.next-orb:empty { display: none; }
+
+.controls { position: absolute; top: clamp(10px, 2vmin, 20px); right: clamp(10px, 2vw, 24px); z-index: 40; display: flex; gap: 6px; }
+.btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(10, 12, 19, 0.5);
+  backdrop-filter: blur(8px);
+  font-size: clamp(0.9rem, 1.1vw, 1rem);
+  font-weight: 500;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background 0.3s var(--ease), color 0.3s var(--ease), border-color 0.3s var(--ease);
+}
+.btn:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+.btn.primary { border-color: transparent; background: var(--accent-solid); color: #1d1306; font-weight: 600; box-shadow: 0 8px 30px rgba(var(--accent), 0.25); }
+.btn.primary:hover { background: #ffc580; color: #1d1306; }
+.btn.big { min-height: 60px; padding: 14px 40px; font-size: clamp(1.15rem, 1.6vw, 1.35rem); }
+.btn:focus-visible, .pin:focus-visible, .link:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+
+.corner-head { position: absolute; left: clamp(10px, 2vw, 28px); bottom: clamp(10px, 2vmin, 24px); z-index: 25; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; transition: opacity 0.8s var(--ease); }
+.corner-head canvas { display: block; width: clamp(110px, 12vmin, 160px) !important; height: auto !important; }
+.stat { margin: 0; font-size: clamp(0.9rem, 1.1vw, 1rem); color: var(--text-3); }
+
+.note { position: absolute; right: clamp(10px, 2vw, 24px); bottom: clamp(8px, 1.6vmin, 16px); z-index: 45; margin: 0; font-size: clamp(0.8rem, 1vw, 0.9rem); color: var(--text-3); }
+
+/* A gentle hint that never stops play. */
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(24px, 5vmin, 56px);
+  z-index: 30;
+  margin: 0;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: rgba(10, 12, 19, 0.72);
+  border: 1px solid rgba(var(--accent), 0.45);
+  color: var(--accent-solid);
+  font-size: clamp(1.1rem, 1.6vw, 1.35rem);
+  font-weight: 500;
+  transform: translate(-50%, 6px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s var(--ease), transform 0.6s var(--ease);
+}
+.hint.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* A safety pause: one calm line over the dimmed, frozen scene. */
+.soft-pause {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 10vw;
+  text-align: center;
+  font-size: clamp(1.8rem, 3.4vw, 3rem);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.7);
+  background: rgba(6, 8, 13, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s var(--ease);
+}
+.soft-pause.show { opacity: 1; }
+
+/* ---------- onboarding ---------- */
+
+.intro {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(20px, 4vmin, 40px);
+  padding: 8vh 10vw;
+  text-align: center;
+  transition: opacity 1.2s var(--ease);
+}
+[data-act="questions"] .intro, [data-act="finished"] .intro { opacity: 0; pointer-events: none; }
+.intro-orb { height: 64px; }
+.intro-orb .orb { width: 64px; height: 64px; }
+.intro-line { margin: 0; max-width: 1100px; font-size: clamp(2rem, 4.4vw, 3.8rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+.intro-actions { display: flex; flex-direction: column; align-items: center; gap: 18px; min-height: 60px; }
+.links { margin: 0; display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+.link { background: none; border: 0; padding: 6px 2px; font-size: clamp(1rem, 1.3vw, 1.1rem); color: var(--text-3); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.link:hover { color: var(--text-2); }
+.intro-foot { position: absolute; bottom: clamp(40px, 7vmin, 70px); left: 10vw; right: 10vw; margin: 0; font-size: clamp(0.85rem, 1.1vw, 0.95rem); line-height: 1.5; color: var(--text-3); }
+
+/* ---------- panels ---------- */
+
+.overlay { position: absolute; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 24px 24px 50px; background: rgba(6, 8, 13, 0.6); backdrop-filter: blur(10px); overflow: auto; animation: fade-in 0.5s var(--ease); }
+.overlay[hidden] { display: none; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4); }
+.panel { width: min(600px, 100%); max-height: 100%; overflow: auto; padding: clamp(22px, 3.4vmin, 40px); text-align: center; }
+.panel.wide { width: min(900px, 100%); }
+.panel h2 { margin: 0 0 14px; font-size: clamp(1.6rem, 3vw, 2.3rem); font-weight: 600; letter-spacing: -0.015em; }
+.panel p { margin: 0 0 14px; font-size: clamp(1.1rem, 1.6vw, 1.3rem); line-height: 1.45; color: var(--text-2); }
+.panel .small { font-size: clamp(0.95rem, 1.2vw, 1.05rem); color: var(--text-3); }
+.panel .warn { color: var(--accent-solid); }
+.panel .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+
+table.summary { width: 100%; border-collapse: collapse; margin: 6px 0 12px; }
+table.summary th, table.summary td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.summary th { font-size: clamp(0.85rem, 1.1vw, 0.95rem); font-weight: 500; color: var(--text-3); }
+table.summary td { font-size: clamp(1.05rem, 1.6vw, 1.3rem); }
+.chart { margin: 14px 0 4px; text-align: left; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.chart h3 { margin: 0 0 6px; font-size: clamp(1rem, 1.4vw, 1.15rem); font-weight: 500; color: var(--text-2); }
+.chart svg { width: 100%; height: auto; display: block; background: rgba(255, 255, 255, 0.04); border-radius: 14px; }
+.chart .label { grid-column: 1 / -1; margin: 2px 0 0; font-size: clamp(0.95rem, 1.3vw, 1.05rem); color: var(--text-3); }
+
+@media (max-width: 800px) {
+  .qline { padding-left: 16px; padding-right: 16px; padding-top: 64px; flex-wrap: wrap; }
+  .chart { grid-template-columns: 1fr; }
+  .pin { max-width: 44vw; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

@@ -2,6 +2,9 @@
  * All head-pose values in this engine are angles in degrees, never screen
  * pixels. Positive rotations follow the right-hand rule per axis:
  * yaw (turn), pitch (nod), roll (tilt).
+ *
+ * Left and right are always the player's own left and right, never the
+ * camera image's (the camera image is not mirrored).
  */
 
 export interface HeadAngles {
@@ -9,7 +12,7 @@ export interface HeadAngles {
   yaw: number;
   /** Up/down nod, -90 (chin down) .. 90 (chin up), 0 = neutral. */
   pitch: number;
-  /** Side tilt of the head, -90 .. 90, 0 = neutral. */
+  /** Side tilt, -90 (toward the left shoulder) .. 90 (toward the right shoulder), 0 = neutral. */
   roll: number;
 }
 

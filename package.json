@@ -11,6 +11,11 @@
   ],
   "scripts": {
     "build": "npm run build --workspace skeleton",
-    "test": "npm run test --workspace skeleton"
+    "test": "npm run test --workspace skeleton",
+    "player": "vite skeleton/player",
+    "build:player": "vite build skeleton/player",
+    "typecheck:player": "tsc -p skeleton/player/tsconfig.json",
+    "avatar-preview": "vite skeleton/avatar-preview",
+    "typecheck:avatar": "tsc -p skeleton/avatar-preview/tsconfig.json"
   }
 }

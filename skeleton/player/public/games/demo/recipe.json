@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "title": "Lantern Square Trivia",
+  "language": "en",
+  "theme": {
+    "variant": "classic"
+  },
+  "dwellSeconds": 1.5,
+  "movements": [
+    {
+      "id": "turn",
+      "axis": "yaw",
+      "angleDeg": 25,
+      "reps": 6
+    },
+    {
+      "id": "nod",
+      "axis": "pitch",
+      "angleDeg": 15,
+      "reps": 4
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": {
+        "text": "Which writer gave us a raven with exactly one word of vocabulary: \"Nevermore\"?",
+        "audio": "audio/ghost/q1-prompt.wav"
+      },
+      "hint": {
+        "text": "He also wrote of a heart that beat beneath the floorboards. Quite a tenant.",
+        "audio": "audio/ghost/q1-hint.wav"
+      },
+      "options": [
+        {
+          "id": "poe",
+          "text": "Edgar Allan Poe",
+          "movement": "turn",
+          "direction": "negative"
+        },
+        {
+          "id": "shelley",
+          "text": "Mary Shelley",
+          "movement": "turn",
+          "direction": "positive"
+        }
+      ],
+      "answer": "poe",
+      "onCorrect": {
+        "text": "Correct. The raven approves, in its limited way. Return to the middle.",
+        "audio": "audio/ghost/q1-correct.wav"
+      },
+      "onWrong": {
+        "text": "Not that one. The raven sighed, quietly. Return to the middle for the next question.",
+        "audio": "audio/ghost/q1-wrong.wav"
+      }
+    },
+    {
+      "id": "q2",
+      "prompt": {
+        "text": "In which English seaside town does Count Dracula first step ashore?",
+        "audio": "audio/ghost/q2-prompt.wav"
+      },
+      "hint": {
+        "text": "A fishing town in Yorkshire, with a ruined abbey on the cliff. Very good for brooding.",
+        "audio": "audio/ghost/q2-hint.wav"
+      },
+      "options": [
+        {
+          "id": "london",
+          "text": "London",
+          "movement": "turn",
+          "direction": "negative"
+        },
+        {
+          "id": "whitby",
+          "text": "Whitby",
+          "movement": "turn",
+          "direction": "positive"
+        },
+        {
+          "id": "dover",
+          "text": "Dover",
+          "movement": "nod",
+          "direction": "negative"
+        }
+      ],
+      "answer": "whitby",
+      "onCorrect": {
+        "text": "Correct. Even a vampire likes a sea view. Return to the middle.",
+        "audio": "audio/ghost/q2-correct.wav"
+      },
+      "onWrong": {
+        "text": "Not that one. The Count did not pack for it. Return to the middle for the next question.",
+        "audio": "audio/ghost/q2-wrong.wav"
+      }
+    },
+    {
+      "id": "q3",
+      "prompt": {
+        "text": "Which former planet is named after the Roman god of the underworld?",
+        "audio": "audio/ghost/q3-prompt.wav"
+      },
+      "hint": {
+        "text": "It was demoted in 2006, and has been sulking in the dark ever since.",
+        "audio": "audio/ghost/q3-hint.wav"
+      },
+      "options": [
+        {
+          "id": "mars",
+          "text": "Mars",
+          "movement": "turn",
+          "direction": "negative"
+        },
+        {
+          "id": "neptune",
+          "text": "Neptune",
+          "movement": "turn",
+          "direction": "positive"
+        },
+        {
+          "id": "pluto",
+          "text": "Pluto",
+          "movement": "nod",
+          "direction": "positive"
+        },
+        {
+          "id": "saturn",
+          "text": "Saturn",
+          "movement": "nod",
+          "direction": "negative"
+        }
+      ],
+      "answer": "pluto",
+      "onWrong": {
+        "text": "Not that one. It was Pluto, small and cold and far away. Return to the middle.",
+        "audio": "audio/ghost/q3-wrong.wav"
+      },
+      "onCorrect": {
+        "text": "Correct. Small, cold, and still better company than most. Return to the middle.",
+        "audio": "audio/ghost/q3-correct.wav"
+      }
+    }
+  ],
+  "intro": {
+    "text": "Three questions tonight. Answer each by turning your head toward it, and hold still while the ring fills.",
+    "audio": "audio/ghost/intro.wav"
+  },
+  "outro": {
+    "text": "The séance is over for tonight. Rest your neck, and come back whenever you like.",
+    "audio": "audio/ghost/outro.wav"
+  },
+  "sounds": {
+    "whisper": "audio/whisper.wav",
+    "correct": "audio/correct.wav",
+    "wrong": "audio/wrong.wav",
+    "edgeWarning": "audio/ghost/edge-warning.wav"
+  },
+  "voice": {
+    "warmupCentre": {
+      "text": "Sit comfortably and look at the middle of the board. Hold still a moment while I find your centre.",
+      "audio": "audio/ghost/warmup-centre.wav"
+    },
+    "warmupLeft": {
+      "text": "Slowly turn your head to the left, only as far as is comfortable.",
+      "audio": "audio/ghost/warmup-left.wav"
+    },
+    "warmupRight": {
+      "text": "Now slowly turn your head to the right, only as far as is comfortable.",
+      "audio": "audio/ghost/warmup-right.wav"
+    },
+    "warmupDown": {
+      "text": "Gently lower your chin, only as far as is comfortable.",
+      "audio": "audio/ghost/warmup-down.wav"
+    },
+    "warmupUp": {
+      "text": "Gently lift your chin, only as far as is comfortable.",
+      "audio": "audio/ghost/warmup-up.wav"
+    },
+    "warmupReached": {
+      "text": "That's far enough. The board has noted it.",
+      "audio": "audio/ghost/warmup-reached.wav"
+    },
+    "slowDown": {
+      "text": "Slowly, now. The spirits prefer a gentle pace. Ease back toward the middle and we'll carry on.",
+      "audio": "audio/ghost/slow-down.wav"
+    }
+  }
+}
