@@ -16,6 +16,7 @@
     "build:player": "vite build skeleton/player",
     "typecheck:player": "tsc -p skeleton/player/tsconfig.json",
     "avatar-preview": "vite skeleton/avatar-preview",
-    "typecheck:avatar": "tsc -p skeleton/avatar-preview/tsconfig.json"
+    "typecheck:avatar": "tsc -p skeleton/avatar-preview/tsconfig.json",
+    "forge": "vite-node skeleton/src/forge/bin.ts --"
   }
 }
