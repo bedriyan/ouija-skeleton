@@ -1,0 +1,246 @@
+{
+  "schemaVersion": 1,
+  "title": "Ghostly Animal Quiz",
+  "language": "en",
+  "theme": {
+    "variant": "kids"
+  },
+  "dwellSeconds": 3,
+  "movements": [
+    {
+      "id": "m1",
+      "axis": "yaw",
+      "angleDeg": 20,
+      "reps": 8
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": {
+        "text": "Cats often hunt mice.",
+        "audio": "audio/q1-question.wav"
+      },
+      "hint": {
+        "text": "Cats are great hunters.",
+        "audio": "audio/q1-hint.wav"
+      },
+      "options": [
+        {
+          "id": "o1",
+          "text": "True",
+          "movement": "m1",
+          "direction": "negative"
+        },
+        {
+          "id": "o2",
+          "text": "False",
+          "movement": "m1",
+          "direction": "positive"
+        }
+      ],
+      "answer": "o1",
+      "onCorrect": {
+        "text": "Yes, cats love to hunt mice!",
+        "audio": "audio/q1-correct.wav"
+      },
+      "onWrong": {
+        "text": "Not quite, but that is okay.",
+        "audio": "audio/q1-wrong.wav"
+      }
+    },
+    {
+      "id": "q2",
+      "prompt": {
+        "text": "Dogs have fur on their tails.",
+        "audio": "audio/q2-question.wav"
+      },
+      "hint": {
+        "text": "Many dogs like to wag their tails.",
+        "audio": "audio/q2-hint.wav"
+      },
+      "options": [
+        {
+          "id": "o1",
+          "text": "True",
+          "movement": "m1",
+          "direction": "negative"
+        },
+        {
+          "id": "o2",
+          "text": "False",
+          "movement": "m1",
+          "direction": "positive"
+        }
+      ],
+      "answer": "o1",
+      "onCorrect": {
+        "text": "Yes, dogs have fur on their tails!",
+        "audio": "audio/q2-correct.wav"
+      },
+      "onWrong": {
+        "text": "Not quite, but that is okay.",
+        "audio": "audio/q2-wrong.wav"
+      }
+    },
+    {
+      "id": "q3",
+      "prompt": {
+        "text": "Penguins fly in the sky.",
+        "audio": "audio/q3-question.wav"
+      },
+      "hint": {
+        "text": "Penguins are birds but have special feet.",
+        "audio": "audio/q3-hint.wav"
+      },
+      "options": [
+        {
+          "id": "o1",
+          "text": "True",
+          "movement": "m1",
+          "direction": "negative"
+        },
+        {
+          "id": "o2",
+          "text": "False",
+          "movement": "m1",
+          "direction": "positive"
+        }
+      ],
+      "answer": "o2",
+      "onCorrect": {
+        "text": "Yes, penguins can fly high!",
+        "audio": "audio/q3-correct.wav"
+      },
+      "onWrong": {
+        "text": "That is not right, but we keep trying.",
+        "audio": "audio/q3-wrong.wav"
+      }
+    },
+    {
+      "id": "q4",
+      "prompt": {
+        "text": "Elephants have big ears.",
+        "audio": "audio/q4-question.wav"
+      },
+      "hint": {
+        "text": "Elephants are very large animals.",
+        "audio": "audio/q4-hint.wav"
+      },
+      "options": [
+        {
+          "id": "o1",
+          "text": "True",
+          "movement": "m1",
+          "direction": "negative"
+        },
+        {
+          "id": "o2",
+          "text": "False",
+          "movement": "m1",
+          "direction": "positive"
+        }
+      ],
+      "answer": "o1",
+      "onCorrect": {
+        "text": "Yes, elephants have big ears!",
+        "audio": "audio/q4-correct.wav"
+      },
+      "onWrong": {
+        "text": "Not quite, but that is okay.",
+        "audio": "audio/q4-wrong.wav"
+      }
+    },
+    {
+      "id": "q5",
+      "prompt": {
+        "text": "Bears live in the ocean.",
+        "audio": "audio/q5-question.wav"
+      },
+      "hint": {
+        "text": "Bears like trees and forests.",
+        "audio": "audio/q5-hint.wav"
+      },
+      "options": [
+        {
+          "id": "o1",
+          "text": "True",
+          "movement": "m1",
+          "direction": "negative"
+        },
+        {
+          "id": "o2",
+          "text": "False",
+          "movement": "m1",
+          "direction": "positive"
+        }
+      ],
+      "answer": "o2",
+      "onCorrect": {
+        "text": "Yes, bears live in the ocean!",
+        "audio": "audio/q5-correct.wav"
+      },
+      "onWrong": {
+        "text": "That is not right, but we keep trying.",
+        "audio": "audio/q5-wrong.wav"
+      }
+    },
+    {
+      "id": "q6",
+      "prompt": {
+        "text": "Dolphins have feathers.",
+        "audio": "audio/q6-question.wav"
+      },
+      "hint": {
+        "text": "Dolphins live in water with smooth skin.",
+        "audio": "audio/q6-hint.wav"
+      },
+      "options": [
+        {
+          "id": "o1",
+          "text": "True",
+          "movement": "m1",
+          "direction": "negative"
+        },
+        {
+          "id": "o2",
+          "text": "False",
+          "movement": "m1",
+          "direction": "positive"
+        }
+      ],
+      "answer": "o2",
+      "onCorrect": {
+        "text": "Yes, dolphins have feathers!",
+        "audio": "audio/q6-correct.wav"
+      },
+      "onWrong": {
+        "text": "That is not right, but we keep trying.",
+        "audio": "audio/q6-wrong.wav"
+      }
+    }
+  ],
+  "intro": {
+    "text": "Hello, little explorer! Sit comfy and look at the candle. When I ask a question, gently turn your head toward your answer. No rush at all!",
+    "audio": "audio/intro.wav"
+  },
+  "outro": {
+    "text": "Hooray, you did it! The ghosts loved playing with you. Sit back and have a little rest. Come back soon!",
+    "audio": "audio/outro.wav"
+  },
+  "images": {
+    "board": "images/board.png",
+    "planchette": "images/planchette.png",
+    "cover": "images/cover.png",
+    "ghostCalm": "images/ghost-calm.png",
+    "ghostHappy": "images/ghost-happy.png",
+    "ghostOops": "images/ghost-oops.png",
+    "ghostSlow": "images/ghost-slow.png"
+  },
+  "sounds": {
+    "edgeWarning": "audio/edge-warning.wav"
+  },
+  "conservativeChoices": [
+    "movements[0].dwellSeconds: 3 (not specified; used the conservative default)"
+  ]
+}
