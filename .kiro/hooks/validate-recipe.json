@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "validate-recipe-on-save",
+      "description": "When a recipe.json under apps/ is saved, validate it (safe range includes neutral, targets inside the range) and check that every asset it mentions exists.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)apps/.+/recipe\\.json$",
+      "action": {
+        "type": "command",
+        "command": "node tools/hooks/validate-recipe.mjs"
+      },
+      "timeout": 30,
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "ghost-voice-check-on-save",
+      "description": "When UI text changes, check every ghost line against the ux-voice steering: cute-spooky never scary, and it says what to do next.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)(skeleton/src/ghost-voice/.+|apps/[^/]+/(src|public)/.+|apps/[^/]+/index)\\.(ts|tsx|html|json|md)$",
+      "action": {
+        "type": "agent",
+        "prompt": "UI text was just saved. Re-read .kiro/steering/ux-voice.md, then review every ghost line, error message, prompt and button label in the file that changed (and only that file). For each line check two things. (1) Cute-spooky, never actually scary: no jump scares, no death or harm imagery, no threats, no urgency or startle words, nothing a child would find frightening. (2) It tells the player what to do next: where to look, how to move, or what to click. An error must stay in character and still end with a concrete next step; a bare 'error' or 'the spirits are silent...' is a dead end. Also flag any line that frames a pause as the player's failure, or that asks for a movement beyond a comfortable range. Report the offending lines with a suggested rewrite in the same warm voice. Edit the file only to fix lines that clearly fail; if every line passes, say so in one sentence."
+      },
+      "enabled": true
+    }
+  ]
+}
