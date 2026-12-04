@@ -137,7 +137,7 @@ export interface SoundPort {
    * Read a line aloud: its audio file, or speech synthesis unless `synth` is
    * false. Settles when it ends, fails, or is cut off.
    */
-  speak(line: Line, opts?: { synth?: boolean }): Promise<void>;
+  speak(line: Line, opts?: { synth?: boolean; interrupt?: boolean }): Promise<void>;
   stopSpeech(): void;
   /** Stop everything (pause, quit). */
   silence(): void;
@@ -363,7 +363,7 @@ export class GameSession {
   }
 
   /** Speak and remember that a line is in flight, so the next step can wait for it. */
-  private speakTracked(line: Line, opts?: { synth?: boolean }): Promise<void> {
+  private speakTracked(line: Line, opts?: { synth?: boolean; interrupt?: boolean }): Promise<void> {
     const token = ++this.speechToken;
     this.speaking = true;
     this.speakingSince = this.d.clock.now();
@@ -557,7 +557,7 @@ export class GameSession {
             ...(e.reason === "no-camera" && this.d.onUseKeys ? { onUseKeys: this.d.onUseKeys } : {}),
           },
         );
-        if (e.reason === "jerk") void this.d.sound.speak(this.voice("slowDown", pauseLine("jerk")));
+        if (e.reason === "jerk") void this.d.sound.speak(this.voice("slowDown", pauseLine("jerk")), { interrupt: true });
         break;
       }
       case "resume":

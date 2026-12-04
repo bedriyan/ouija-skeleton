@@ -15,6 +15,9 @@ import type { SoundPort, SoundSlotName } from "./game-session.js";
 import type { Line, Recipe } from "./recipe.js";
 import { SYNTH_RATE, synthCorrect, synthEdgeWarning, synthWhisper, synthWrong } from "./synth.js";
 
+/** Recorded ghost clips and the browser voice sit below full scale so they are never loud. */
+const CLIP_VOLUME = 0.55;
+const SYNTH_VOLUME = 0.6;
 const MASTER = 0.8;
 const WHISPER_MAX = 0.6;
 const WHISPER_TIME_CONSTANT = 0.35;
@@ -125,38 +128,63 @@ export class WebAudioSounds implements SoundPort {
   }
 
   /**
-   * Play a line: its recorded file, or speech synthesis (`synth: false` skips
-   * the synthesized voice and only shows the text). Settles when the line has
-   * finished, failed, or been cut off by the next line or a pause.
+   * Play a line, one voice at a time. A line with a recorded file plays only
+   * that file (never also the browser voice); a line without one is read with
+   * speech synthesis (`synth: false` only shows the text). A new line waits for
+   * the one playing to finish; of several waiting lines only the latest is
+   * kept. `interrupt: true` cuts the current line first (safety pauses).
+   * Settles when the line has finished, failed, or been dropped or cut off.
    */
-  speak(line: Line, opts: { synth?: boolean } = {}): Promise<void> {
-    this.stopSpeech();
+  speak(line: Line, opts: { synth?: boolean; interrupt?: boolean } = {}): Promise<void> {
     if (this.muted) return Promise.resolve();
-    const token = ++this.lineToken;
-    const synth = opts.synth ?? true;
+    if (opts.interrupt) this.stopSpeech();
     return new Promise<void>((resolve) => {
-      this.settle = resolve;
-      const done = (): void => {
-        if (token !== this.lineToken) return;
-        this.settle = null;
-        resolve();
-      };
-      if (line.audio) {
-        const audio = new Audio(this.url(line.audio));
-        audio.volume = 0.9;
-        audio.onended = done;
-        this.lineAudio = audio;
-        void audio.play().catch(() => {
-          // The file would not play (autoplay rules or a bad file): read the text instead.
-          if (token !== this.lineToken) return;
-          if (synth) this.speakText(line.text, done);
-          else done();
-        });
-        return;
-      }
-      if (synth) this.speakText(line.text, done);
-      else done();
+      for (const dropped of this.queue.splice(0)) dropped.resolve();
+      this.queue.push({ line, synth: opts.synth ?? true, resolve });
+      this.pump();
     });
+  }
+
+  private queue: Array<{ line: Line; synth: boolean; resolve: () => void }> = [];
+  private playing = false;
+
+  private pump(): void {
+    if (this.playing) return;
+    const next = this.queue.shift();
+    if (!next) return;
+    this.playing = true;
+    const token = ++this.lineToken;
+    let finished = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const done = (): void => {
+      if (finished || token !== this.lineToken) return;
+      finished = true;
+      clearTimeout(timer);
+      this.settle = null;
+      this.playing = false;
+      next.resolve();
+      this.pump();
+    };
+    this.settle = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      next.resolve();
+    };
+    // A voice that never reports its end must not block every later line.
+    timer = setTimeout(done, 25000);
+    if (next.line.audio) {
+      const audio = new Audio(this.url(next.line.audio));
+      audio.volume = CLIP_VOLUME;
+      audio.onended = done;
+      audio.onerror = done;
+      this.lineAudio = audio;
+      // A clip that will not play is skipped; it is never read aloud as well.
+      void audio.play().catch(done);
+      return;
+    }
+    if (next.synth) this.speakText(next.line.text, done);
+    else done();
   }
 
   private settle: (() => void) | null = null;
@@ -169,8 +197,8 @@ export class WebAudioSounds implements SoundPort {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = this.recipe.language ?? "en";
     u.rate = 0.9;
-    u.pitch = 1.15;
-    u.volume = 0.9;
+    u.pitch = 1.1;
+    u.volume = SYNTH_VOLUME;
     u.onend = done;
     u.onerror = done;
     speechSynthesis.speak(u);
@@ -186,7 +214,9 @@ export class WebAudioSounds implements SoundPort {
     if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
     const settle = this.settle;
     this.settle = null;
+    this.playing = false;
     settle?.();
+    for (const dropped of this.queue.splice(0)) dropped.resolve();
   }
 
   silence(): void {

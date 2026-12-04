@@ -22,3 +22,4 @@ coverage/
 
 # Forge scratch output (sample games, never committed)
 skeleton/scratch/
+.vercel

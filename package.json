@@ -18,5 +18,8 @@
     "avatar-preview": "vite skeleton/avatar-preview",
     "typecheck:avatar": "tsc -p skeleton/avatar-preview/tsconfig.json",
     "forge": "vite-node skeleton/src/forge/bin.ts --"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }
