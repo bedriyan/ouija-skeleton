@@ -1,7 +1,8 @@
 import { analyzePcm, MIN_DURATION_SECONDS, passesTranscriptCheck, pcmToWav, textSimilarity } from "./core/audio.js";
 import { DEFAULT_QUESTION_CAP, DEFAULT_TITLE, MAX_ATTEMPTS, MAX_OPTIONS, TRANSCRIPT_SIMILARITY_THRESHOLD } from "./core/defaults.js";
 import { FatalForgeError } from "./core/errors.js";
-import { getFallbackQuestion } from "./core/fallback-content.js";
+import { getFallbackQuestion, getFallbackTrueFalse } from "./core/fallback-content.js";
+import { ghostLines } from "./core/ghost-lines.js";
 import { buildForgeLog, type ForgeItemResult, type ForgeLog, type ForgeLogEntry, type ForgeStage } from "./core/forge-log.js";
 import { buildImagePrompt, buildStyleRubricPrompt, IMAGE_SPECS } from "./core/image-prompt.js";
 import { hasParseableMovement, validateGeminiExtraction, type ParsedPrescription } from "./core/prescription.js";
@@ -21,6 +22,7 @@ import { buildVerifyPrompt, judgeVerification, parseVerifyAnswer } from "./core/
 import type { ImageKey } from "./core/image-prompt.js";
 import { redactSecrets } from "./env.js";
 import type { ForgeProvider } from "./provider.js";
+import type { SpeechKind } from "./provider.js";
 import { validateRecipe, LIMITS, RECIPE_SCHEMA_VERSION, type Images, type Question, type Recipe } from "./recipe-format.js";
 
 export interface ForgeOptions {
@@ -55,10 +57,11 @@ export function extractionPrompt(prescription: string): string {
     "PRESCRIPTION>>>",
     "Return JSON only, shaped exactly like:",
     '{"movements":[{"axis":"yaw|pitch|roll","amplitudeDeg":number,"reps":number,"dwellSeconds":number|null}],',
-    ' "patient":{"ageDescriptor":string|null,"audience":"child|adult|senior","language":"BCP-47 tag such as en or tr","topics":[string]},',
+    ' "patient":{"ageDescriptor":string|null,"audience":"child|adult|senior","language":"BCP-47 tag such as en or tr","topics":[string],"questionStyle":"multiple-choice|true-false"},',
     ' "theme":{"title":string,"variant":"classic|kids|midnight","visualMotifs":string}}',
     "Example for 'gentle left and right turns of 25 degrees, 8 reps, hold 2 seconds, 70-year-old man who loves trains':",
-    '{"movements":[{"axis":"yaw","amplitudeDeg":25,"reps":8,"dwellSeconds":2}],"patient":{"ageDescriptor":"70-year-old man","audience":"senior","language":"en","topics":["trains"]},"theme":{"title":"The Midnight Express Spirits","variant":"classic","visualMotifs":"steam locomotives, old railway lanterns, station clocks without numbers"}}',
+    '{"movements":[{"axis":"yaw","amplitudeDeg":25,"reps":8,"dwellSeconds":2}],"patient":{"ageDescriptor":"70-year-old man","audience":"senior","language":"en","topics":["trains"],"questionStyle":"multiple-choice"},"theme":{"title":"The Midnight Express Spirits","variant":"classic","visualMotifs":"steam locomotives, old railway lanterns, station clocks without numbers"}}',
+    'questionStyle is "true-false" only if the prescription asks for true or false questions, otherwise "multiple-choice". audience is "child" for anyone under 13.',
     "visualMotifs: three or four concrete things to draw that fit the patient's interests. Never put words or numbers in them.",
     "Axis: yaw = turning the head left/right (neck rotation), pitch = nodding up/down (flexion/extension), roll = tilting ear toward shoulder.",
     "amplitudeDeg is the angle on EACH side of neutral. If a range or several values are given, include them as an array. Use null when unspecified. Never invent larger angles.",
@@ -74,6 +77,25 @@ export function questionPrompt(p: ParsedPrescription, count: number, optionCount
       : p.interests.audience === "senior"
         ? "an older adult: clear, warm, moderately easy questions with no trick wording"
         : "an adult: friendly, moderate difficulty";
+  if (p.interests.questionStyle === "true-false") {
+    return [
+      `COUNT=${count}`,
+      `Write ${count} true-or-false statements for a cozy, friendly ghost host. The player is ${level}.`,
+      `Write everything in the language with BCP-47 tag "${p.interests.language}".`,
+      `Patient: ${p.interests.ageDescriptor ?? "unspecified"}. Topics they love: ${p.interests.topics.join(", ") || "general gentle trivia"}.`,
+      "Rules:",
+      '- Each "text" is a short statement (under 14 words), not a question, that is clearly either true or false.',
+      '- About half the statements are true and half false, in mixed order. Facts must be well established. Nothing gory or frightening.',
+      '- "answer" is true if the statement is true, false if it is false.',
+      "- hint: a gentle clue that does not give the answer away.",
+      "- correctReaction / wrongReaction: one warm sentence from the ghost each. The wrong reaction must be kind and never shame the player.",
+      avoid.length ? `- Do not repeat these statements: ${avoid.join(" | ")}` : "",
+      'Return JSON only, exactly this shape (an object, not a list): {"questions":[{"text":string,"answer":boolean,"hint":string,"correctReaction":string,"wrongReaction":string}]}',
+      'Example: {"text":"A spider has eight legs.","answer":true,"hint":"Count them on a web builder.","correctReaction":"Yes, eight legs! Splendid.","wrongReaction":"Not this time, and that is perfectly fine. On we go."}',
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
   return [
     `COUNT=${count}`,
     `Write ${count} trivia questions for a cozy, friendly ghost host. The player is ${level}.`,
@@ -141,7 +163,8 @@ export async function runForge(
 
   const movementIds = movements.map((m) => m.id);
   const slots = answerSlots(movementIds);
-  const optionCount = Math.min(MAX_OPTIONS, slots.length);
+  const trueFalse = parsed.interests.questionStyle === "true-false";
+  const optionCount = trueFalse ? 2 : Math.min(MAX_OPTIONS, slots.length);
 
   // 2. Questions.
   const totalReps = movements.reduce((n, m) => n + m.reps, 0);
@@ -208,50 +231,59 @@ export async function runForge(
       }
     }
     results.push({ stage: "question", itemId: id, attempts: maxAttempts, final: "fell-back" });
-    return getFallbackQuestion(i, optionCount);
+    return trueFalse ? getFallbackTrueFalse(i) : getFallbackQuestion(i, optionCount);
   });
 
   const files = new Map<string, Uint8Array>();
 
   // 3. Ghost voice. A line with no audio file is spoken by the player's own speech synthesis.
+  // Every line is voiced, then transcribed back and compared with the intended text.
+  async function voiceLine(itemId: string, text: string, kind: SpeechKind): Promise<string | undefined> {
+    say(`Voicing ${itemId}...`);
+    const run = await runWithRetries<Uint8Array>(
+      async () => {
+        const { pcm, sampleRateHz } = await client.synthesizeSpeech({ text, kind });
+        const a = analyzePcm(pcm, sampleRateHz);
+        if (a.isSilent) return { ok: false, reason: "audio is silent" };
+        if (a.durationSeconds < MIN_DURATION_SECONDS) return { ok: false, reason: `audio too short (${a.durationSeconds.toFixed(2)}s)` };
+        if (a.isCutOffAtTail) return { ok: false, reason: "audio is cut off at the end" };
+        const heard = (await client.transcribeAudio({ pcm, sampleRateHz })).text;
+        if (!passesTranscriptCheck(text, heard, TRANSCRIPT_SIMILARITY_THRESHOLD)) {
+          const sim = textSimilarity(text, heard).toFixed(2);
+          return { ok: false, reason: `transcript mismatch (similarity ${sim}); heard "${heard.slice(0, 80)}"` };
+        }
+        return { ok: true, value: pcmToWav(pcm, sampleRateHz) };
+      },
+      { maxAttempts, onRejection: reject("audio", itemId), sanitize },
+    );
+    results.push({ stage: "audio", itemId, attempts: run.attempts, final: run.status });
+    if (run.status !== "accepted") return undefined;
+    const path = `audio/${itemId}.wav`;
+    files.set(path, run.value);
+    return path;
+  }
+
+  const lines = ghostLines(parsed.interests.audience);
+  const introAudio = await voiceLine("intro", lines.intro, "intro");
+
   const questions: Question[] = [];
   for (const [i, c] of candidates.entries()) {
     const id = `q${i + 1}`;
-    const lines = [
+    const audio: LineAudio = {};
+    for (const [kind, text] of [
       ["question", c.text],
       ["hint", c.hint],
       ["correct", c.correctReaction],
       ["wrong", c.wrongReaction],
-    ] as const;
-    const audio: LineAudio = {};
-    for (const [kind, text] of lines) {
-      const itemId = `${id}-${kind}`;
-      say(`Voicing ${itemId}...`);
-      const run = await runWithRetries<Uint8Array>(
-        async () => {
-          const { pcm, sampleRateHz } = await client.synthesizeSpeech({ text, kind });
-          const a = analyzePcm(pcm, sampleRateHz);
-          if (a.isSilent) return { ok: false, reason: "audio is silent" };
-          if (a.durationSeconds < MIN_DURATION_SECONDS) return { ok: false, reason: `audio too short (${a.durationSeconds.toFixed(2)}s)` };
-          if (a.isCutOffAtTail) return { ok: false, reason: "audio is cut off at the end" };
-          const heard = (await client.transcribeAudio({ pcm, sampleRateHz })).text;
-          if (!passesTranscriptCheck(text, heard, TRANSCRIPT_SIMILARITY_THRESHOLD)) {
-            const sim = textSimilarity(text, heard).toFixed(2);
-            return { ok: false, reason: `transcript mismatch (similarity ${sim}); heard "${heard.slice(0, 80)}"` };
-          }
-          return { ok: true, value: pcmToWav(pcm, sampleRateHz) };
-        },
-        { maxAttempts, onRejection: reject("audio", itemId), sanitize },
-      );
-      if (run.status === "accepted") {
-        const path = `audio/${itemId}.wav`;
-        files.set(path, run.value);
-        audio[kind] = path;
-      }
-      results.push({ stage: "audio", itemId, attempts: run.attempts, final: run.status });
+    ] as const) {
+      const path = await voiceLine(`${id}-${kind}`, text, kind);
+      if (path) audio[kind] = path;
     }
-    questions.push(toRecipeQuestion(c, id, slots, i, audio));
+    questions.push(toRecipeQuestion(c, id, slots, i, audio, trueFalse));
   }
+
+  const outroAudio = await voiceLine("outro", lines.outro, "outro");
+  const edgeWarningAudio = await voiceLine("edge-warning", lines.edgeWarning, "warning");
   if (!coversEveryMovementSet(questions, movementIds)) {
     choices.push("not every prescribed movement is used as an answer direction (too few questions)");
   }
@@ -304,7 +336,10 @@ export async function runForge(
     dwellSeconds,
     movements,
     questions,
+    intro: { text: lines.intro, ...(introAudio ? { audio: introAudio } : {}) },
+    outro: { text: lines.outro, ...(outroAudio ? { audio: outroAudio } : {}) },
     images: images as Images,
+    ...(edgeWarningAudio ? { sounds: { edgeWarning: edgeWarningAudio } } : {}),
     ...(choices.length > 0 ? { conservativeChoices: choices.map((c) => c.slice(0, 400)) } : {}),
   };
   const check = validateRecipe(candidate);

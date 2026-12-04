@@ -11,6 +11,28 @@ const BANK: readonly Bank[] = [
   { text: "Which season comes after winter?", options: ["Autumn", "Spring", "Summer"], correctIndices: [1], hint: "Flowers start to bloom.", correctReaction: "Spring, yes!", wrongReaction: "Gently now. Another one is coming." },
 ];
 
+const TRUE_FALSE: readonly { text: string; answer: boolean; hint: string }[] = [
+  { text: "A cat can purr when it is happy.", answer: true, hint: "Listen for a soft rumble." },
+  { text: "The sun rises in the west.", answer: false, hint: "Think of the morning." },
+  { text: "A week has seven days.", answer: true, hint: "Count from Monday to Sunday." },
+  { text: "Fish live in trees.", answer: false, hint: "Where do fish swim?" },
+  { text: "Bees make honey.", answer: true, hint: "It is sweet and golden." },
+  { text: "Snow is hot.", answer: false, hint: "Think of building a snowman." },
+];
+
+/** A safe, generic true/false statement. */
+export function getFallbackTrueFalse(index: number): QuestionCandidate {
+  const q = TRUE_FALSE[((index % TRUE_FALSE.length) + TRUE_FALSE.length) % TRUE_FALSE.length] as (typeof TRUE_FALSE)[number];
+  return {
+    text: q.text,
+    options: ["True", "False"],
+    correctIndices: [q.answer ? 0 : 1],
+    hint: q.hint,
+    correctReaction: "Yes, exactly right! Well done.",
+    wrongReaction: "Not this time, but that is perfectly fine. On we go.",
+  };
+}
+
 /** A safe, generic question that fits `maxOptions` answer slots (the correct answer is always kept). */
 export function getFallbackQuestion(index: number, maxOptions = 4): QuestionCandidate {
   const q = BANK[((index % BANK.length) + BANK.length) % BANK.length] as Bank;

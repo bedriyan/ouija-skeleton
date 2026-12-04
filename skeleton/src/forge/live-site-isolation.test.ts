@@ -23,9 +23,13 @@ describe("the live site never depends on the forge", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("there is no deployable function or Vercel config", () => {
-    for (const p of ["skeleton/server", "skeleton/api", "api", "vercel.json", "skeleton/vercel.json"]) {
-      expect(existsSync(join(repo, p)), p).toBe(false);
+  it("there is no deployable function, and any Vercel config only serves the player", () => {
+    for (const p of ["skeleton/server", "skeleton/api", "api"]) expect(existsSync(join(repo, p)), p).toBe(false);
+    for (const p of ["vercel.json", "skeleton/vercel.json"]) {
+      if (!existsSync(join(repo, p))) continue;
+      const config = JSON.parse(readFileSync(join(repo, p), "utf8")) as Record<string, unknown>;
+      expect(config.functions, `${p} functions`).toBeUndefined();
+      expect(JSON.stringify(config.rewrites ?? [])).not.toContain("/api");
     }
   });
 });

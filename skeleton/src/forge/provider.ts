@@ -5,8 +5,8 @@ export interface GeneratedImage {
   mimeType: "image/png" | "image/jpeg" | "image/webp";
 }
 
-/** The four kinds of ghost line. A provider may voice each with its own emotion. */
-export type SpeechKind = "question" | "hint" | "correct" | "wrong";
+/** The kinds of ghost line. A provider may voice each with its own emotion. */
+export type SpeechKind = "question" | "hint" | "correct" | "wrong" | "intro" | "outro" | "warning";
 
 export type JsonTask = "extract" | "questions" | "verify";
 

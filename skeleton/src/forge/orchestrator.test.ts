@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { FatalForgeError } from "./core/errors.js";
-import { FakeProvider, goodQuestions } from "./gemini/fake-client.js";
+import { FakeProvider, GOOD_EXTRACTION, goodQuestions } from "./gemini/fake-client.js";
 import { runForge, type ForgeOptions } from "./orchestrator.js";
 import { validateRecipe } from "./recipe-format.js";
 
@@ -57,7 +57,9 @@ describe("runForge with a fake Gemini", () => {
     const { r } = await forge({ failSpeech: () => true }, 1);
     const q = r.recipe.questions[0];
     expect([q?.prompt.audio, q?.hint?.audio, q?.onCorrect?.audio, q?.onWrong?.audio]).toEqual([undefined, undefined, undefined, undefined]);
-    expect(r.log.summary.fellBack).toBe(4);
+    expect(r.log.summary.fellBack).toBe(7);
+    expect(r.recipe.intro?.audio).toBeUndefined();
+    expect(r.recipe.intro?.text).toBeTruthy();
   });
 
   it("leaves image slots empty (player's bundled art) when own art keeps failing and there is no shared art", async () => {
@@ -65,6 +67,38 @@ describe("runForge with a fake Gemini", () => {
     expect(r.recipe.images).toEqual({});
     expect(r.log.results.filter((x) => x.stage === "image").every((x) => x.final === "fell-back")).toBe(true);
     expect(r.log.rejections.some((e) => e.stage === "image" && e.reason.startsWith("judge:"))).toBe(true);
+  });
+
+  it("voices the intro, outro and edge warning too, and records them in the recipe", async () => {
+    const { r, client } = await forge({}, 1);
+    expect(client.spoken.map((s) => s.kind)).toEqual(["intro", "question", "hint", "correct", "wrong", "outro", "warning"]);
+    expect(r.recipe.intro?.audio).toBe("audio/intro.wav");
+    expect(r.recipe.outro?.audio).toBe("audio/outro.wav");
+    expect(r.recipe.sounds?.edgeWarning).toBe("audio/edge-warning.wav");
+    for (const f of ["audio/intro.wav", "audio/outro.wav", "audio/edge-warning.wav"]) expect(r.files.has(f)).toBe(true);
+  });
+
+  it("falls back to the player's own voice for a warning that keeps failing", async () => {
+    const { r } = await forge({ failSpeech: (n) => n >= 7 }, 1);
+    expect(r.recipe.sounds).toBeUndefined();
+    expect(r.log.results.find((x) => x.itemId === "edge-warning")?.final).toBe("fell-back");
+    expect(r.recipe.outro?.text).toBeTruthy();
+  });
+
+  it("writes true/false games: two options, always in the same order and directions", async () => {
+    const tf = {
+      questions: Array.from({ length: 6 }, (_, i) => ({ text: `Statement ${i + 1}.`, answer: i % 2 === 0, hint: "h", correctReaction: "c", wrongReaction: "w" })),
+    };
+    const extraction = { ...GOOD_EXTRACTION, patient: { ...GOOD_EXTRACTION.patient, audience: "child", questionStyle: "true-false" } };
+    const { r } = await forge({ extraction, questions: () => tf, verify: (p) => ({ correct: [Number(/Statement (\d+)/.exec(p)?.[1]) % 2 === 1 ? "A" : "B"] }) }, 6);
+    expect(r.recipe.questions).toHaveLength(6);
+    for (const q of r.recipe.questions) {
+      expect(q.options.map((o) => o.text)).toEqual(["True", "False"]);
+      expect(q.options.map((o) => `${o.movement}:${o.direction}`)).toEqual(["m1:negative", "m1:positive"]);
+    }
+    const answers = r.recipe.questions.map((q) => q.options.find((o) => o.id === q.answer)?.text);
+    expect(answers).toEqual(["True", "False", "True", "False", "True", "False"]);
+    expect(r.recipe.intro?.text).toMatch(/little explorer/);
   });
 
   it("by default paints nothing and copies the skeleton's shared art", async () => {
@@ -86,7 +120,7 @@ describe("runForge with a fake Gemini", () => {
 
   it("voices each line with its own kind, and the same voice settings for all", async () => {
     const { client } = await forge({}, 1);
-    expect(client.spoken.map((s) => s.kind)).toEqual(["question", "hint", "correct", "wrong"]);
+    expect(client.spoken.map((s) => s.kind)).toEqual(["intro", "question", "hint", "correct", "wrong", "outro", "warning"]);
   });
 
   it("rejects a question when the second-pass check disagrees with the key, and logs why", async () => {

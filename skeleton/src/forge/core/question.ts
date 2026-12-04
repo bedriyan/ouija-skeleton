@@ -84,17 +84,20 @@ export function toRecipeQuestion(
   slots: readonly AnswerSlot[],
   questionIndex: number,
   audio: LineAudio = {},
+  fixedOrder = false,
 ): Question {
   const correct = c.correctIndices[0];
   const n = c.options.length;
   if (correct === undefined) throw new Error("candidate has no correct answer");
   if (n > slots.length) throw new Error("more options than answer slots");
-  const start = (questionIndex * 2) % slots.length;
+  const start = fixedOrder ? 0 : (questionIndex * 2) % slots.length;
   const chosen = Array.from({ length: n }, (_, j) => slots[(start + j) % slots.length] as AnswerSlot);
-  const target = questionIndex % n;
+  // Normally the correct answer rotates through the directions. Fixed order (true/false)
+  // keeps every option on the same side in every question.
+  const target = fixedOrder ? correct : questionIndex % n;
   const placed: string[] = new Array(n);
   c.options.forEach((text, i) => {
-    placed[(((i - correct + target) % n) + n) % n] = text;
+    placed[fixedOrder ? i : (((i - correct + target) % n) + n) % n] = text;
   });
   const options: AnswerOption[] = placed.map((text, j) => ({
     id: `o${j + 1}`,
@@ -126,6 +129,7 @@ export function axisOfMovement(movements: readonly Movement[], index: number): A
 /**
  * Turn a model's JSON into candidates (not yet validated). Two shapes are accepted:
  *  - `{ text, correct, wrong: [..], hint, correctReaction, wrongReaction }` (what the forge asks for)
+ *  - `{ text, answer: true|false, ... }` (true/false statements)
  *  - `{ text, options: [{ text, isCorrect }], ... }`
  * The list may be `{ questions: [...] }`, a bare array, or an array holding that object.
  */
@@ -138,7 +142,11 @@ export function parseGeminiQuestions(raw: unknown): QuestionCandidate[] {
     const o = q as Record<string, unknown>;
     let options: string[] = [];
     let correctIndices: number[] = [];
-    if (typeof o.correct === "string") {
+    if (typeof o.answer === "boolean") {
+      // True/false statement: the two answers always come in the same order.
+      options = ["True", "False"];
+      correctIndices = [o.answer ? 0 : 1];
+    } else if (typeof o.correct === "string") {
       options = [s(o.correct), ...(Array.isArray(o.wrong) ? o.wrong.map(s) : [])];
       correctIndices = [0];
     } else {

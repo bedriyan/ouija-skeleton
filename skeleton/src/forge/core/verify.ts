@@ -8,6 +8,7 @@ export function buildVerifyPrompt(text: string, options: readonly string[]): str
   return [
     "You are checking a trivia question. You are NOT told the answer. Work out which options are factually correct.",
     `Question: ${text}`,
+    "(If it is a statement rather than a question, the option True means the statement is true.)",
     ...options.map((o, i) => `${LETTERS[i]}) ${o}`),
     'Reply with JSON only: {"correct":["B"]} listing the letter of EVERY option that is correct.',
     'If none is correct, reply {"correct":[]}. If the question is ambiguous or more than one option is correct, list all of them.',

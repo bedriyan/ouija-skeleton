@@ -106,6 +106,19 @@ describe("parseGeminiQuestions", () => {
     expect(q?.options).toEqual(["Venice", "Rome", "Paris"]);
     expect(q?.correctIndices).toEqual([0]);
   });
+  it("reads true/false statements into True and False in a fixed order", () => {
+    const base = { text: "t", hint: "h", correctReaction: "c", wrongReaction: "w" };
+    const [yes, no] = parseGeminiQuestions({ questions: [{ ...base, answer: true }, { ...base, answer: false }] });
+    expect(yes?.options).toEqual(["True", "False"]);
+    expect(yes?.correctIndices).toEqual([0]);
+    expect(no?.correctIndices).toEqual([1]);
+    const slots = answerSlots(["m1"]);
+    for (const [i, c] of [yes, no, yes, no].entries()) {
+      const q = toRecipeQuestion(c as QuestionCandidate, `q${i}`, slots, i, {}, true);
+      expect(q.options.map((o) => [o.text, o.direction])).toEqual([["True", "negative"], ["False", "positive"]]);
+      expect(q.options.find((o) => o.id === q.answer)?.text).toBe(i % 2 === 0 ? "True" : "False");
+    }
+  });
   it("unwraps a list the model wrapped in an array, and a bare list", () => {
     const one = { text: "t", correct: "a", wrong: ["b"], hint: "h", correctReaction: "c", wrongReaction: "w" };
     expect(parseGeminiQuestions([{ questions: [one] }])).toHaveLength(1);

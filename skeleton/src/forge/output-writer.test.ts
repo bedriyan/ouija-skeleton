@@ -22,6 +22,7 @@ describe("writeGameFolder", () => {
     if (!parsed.ok) throw new Error("recipe.json invalid");
     const recipe = parsed.recipe;
     expect(JSON.parse(readFileSync(join(dir, "forge-log.json"), "utf8")).version).toBe(1);
+    expect(JSON.parse(readFileSync(join(dir, "app.config.json"), "utf8"))).toEqual({ app: "game", skeleton: "../../skeleton", recipe: "recipe.json" });
     expect(readFileSync(join(dir, "DISCLAIMER.md"), "utf8")).toContain("not a medical device");
     const refs = collectAssetRefs(recipe);
     expect(refs.length).toBeGreaterThan(0);

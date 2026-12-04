@@ -11,7 +11,10 @@ import {
 } from "./defaults.js";
 import { isAxis, type AmbiguityNote, type Audience, type Movement } from "./types.js";
 
+export type QuestionStyle = "multiple-choice" | "true-false";
+
 export interface PatientInterests {
+  questionStyle: QuestionStyle;
   ageDescriptor?: string;
   /** BCP-47 tag for the game's language. */
   language: string;
@@ -172,7 +175,7 @@ export function validateGeminiExtraction(raw: unknown): ParsedPrescription | { e
 
   return {
     movements,
-    interests: { ageDescriptor: str(patient.ageDescriptor, 60), language: language(patient.language), audience, topics },
+    interests: { questionStyle: patient.questionStyle === "true-false" ? "true-false" : "multiple-choice", ageDescriptor: str(patient.ageDescriptor, 60), language: language(patient.language), audience, topics },
     theme: {
       title: str(theme.title, 60),
       variant: themeVariant(theme.variant, audience),

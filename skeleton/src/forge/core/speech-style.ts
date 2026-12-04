@@ -6,6 +6,9 @@ export const EMOTION: Record<SpeechKind, string> = {
   hint: "gentle, conspiratorial, soft whisper, encouraging",
   correct: "warm, delighted, kind and proud, a little brighter",
   wrong: "teasing but kind, playful and soft, never mocking",
+  intro: "calm, mysterious, welcoming, slow and hushed",
+  outro: "warm, proud and gentle, a little wistful",
+  warning: "gentle, soft and reassuring, slow and unhurried, never alarming",
 };
 
 /** Same seed for every line so the ghost sounds like one character. */
