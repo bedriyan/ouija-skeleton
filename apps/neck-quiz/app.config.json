@@ -1,0 +1,5 @@
+{
+  "app": "neck-quiz",
+  "skeleton": "../../skeleton",
+  "recipe": "recipe.json"
+}

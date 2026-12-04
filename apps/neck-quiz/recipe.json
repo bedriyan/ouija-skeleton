@@ -1,0 +1,325 @@
+{
+  "schemaVersion": 1,
+  "title": "Neck Rotation: World Geography Adventure",
+  "language": "en",
+  "theme": {
+    "variant": "classic"
+  },
+  "dwellSeconds": 3,
+  "movements": [
+    {
+      "id": "m1",
+      "axis": "yaw",
+      "angleDeg": 30,
+      "reps": 10
+    },
+    {
+      "id": "m2",
+      "axis": "pitch",
+      "angleDeg": 15,
+      "reps": 10
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": {
+        "text": "Which European country is known for tulips?",
+        "audio": "audio/q1-question.wav"
+      },
+      "hint": {
+        "text": "It has the most windmills too.",
+        "audio": "audio/q1-hint.wav"
+      },
+      "options": [
+        {
+          "id": "o1",
+          "text": "Netherlands",
+          "movement": "m1",
+          "direction": "negative"
+        },
+        {
+          "id": "o2",
+          "text": "Spain",
+          "movement": "m1",
+          "direction": "positive"
+        },
+        {
+          "id": "o3",
+          "text": "Italy",
+          "movement": "m2",
+          "direction": "negative"
+        },
+        {
+          "id": "o4",
+          "text": "France",
+          "movement": "m2",
+          "direction": "positive"
+        }
+      ],
+      "answer": "o1",
+      "onCorrect": {
+        "text": "Lovely choice! The Dutch are proud of them.",
+        "audio": "audio/q1-correct.wav"
+      },
+      "onWrong": {
+        "text": "Not quite, but a beautiful country nonetheless.",
+        "audio": "audio/q1-wrong.wav"
+      }
+    },
+    {
+      "id": "q2",
+      "prompt": {
+        "text": "In which continent is the Amazon Rainforest?",
+        "audio": "audio/q2-question.wav"
+      },
+      "hint": {
+        "text": "It is home to many exotic animals.",
+        "audio": "audio/q2-hint.wav"
+      },
+      "options": [
+        {
+          "id": "o1",
+          "text": "Australia",
+          "movement": "m2",
+          "direction": "negative"
+        },
+        {
+          "id": "o2",
+          "text": "South America",
+          "movement": "m2",
+          "direction": "positive"
+        },
+        {
+          "id": "o3",
+          "text": "Africa",
+          "movement": "m1",
+          "direction": "negative"
+        },
+        {
+          "id": "o4",
+          "text": "Asia",
+          "movement": "m1",
+          "direction": "positive"
+        }
+      ],
+      "answer": "o2",
+      "onCorrect": {
+        "text": "Brilliant! The rainforest is vast and green.",
+        "audio": "audio/q2-correct.wav"
+      },
+      "onWrong": {
+        "text": "Close, but the giant trees live elsewhere.",
+        "audio": "audio/q2-wrong.wav"
+      }
+    },
+    {
+      "id": "q3",
+      "prompt": {
+        "text": "What is the capital of Japan?",
+        "audio": "audio/q3-question.wav"
+      },
+      "hint": {
+        "text": "It is a bustling city with cherry blossoms.",
+        "audio": "audio/q3-hint.wav"
+      },
+      "options": [
+        {
+          "id": "o1",
+          "text": "Beijing",
+          "movement": "m1",
+          "direction": "negative"
+        },
+        {
+          "id": "o2",
+          "text": "Bangkok",
+          "movement": "m1",
+          "direction": "positive"
+        },
+        {
+          "id": "o3",
+          "text": "Tokyo",
+          "movement": "m2",
+          "direction": "negative"
+        },
+        {
+          "id": "o4",
+          "text": "Seoul",
+          "movement": "m2",
+          "direction": "positive"
+        }
+      ],
+      "answer": "o3",
+      "onCorrect": {
+        "text": "Splendid! Tokyo is a vibrant metropolis.",
+        "audio": "audio/q3-correct.wav"
+      },
+      "onWrong": {
+        "text": "Nice try, but that capital belongs to another land.",
+        "audio": "audio/q3-wrong.wav"
+      }
+    },
+    {
+      "id": "q4",
+      "prompt": {
+        "text": "Which country is home to the Eiffel Tower?",
+        "audio": "audio/q4-question.wav"
+      },
+      "hint": {
+        "text": "Known for its baguettes and wine.",
+        "audio": "audio/q4-hint.wav"
+      },
+      "options": [
+        {
+          "id": "o1",
+          "text": "Italy",
+          "movement": "m2",
+          "direction": "negative"
+        },
+        {
+          "id": "o2",
+          "text": "Spain",
+          "movement": "m2",
+          "direction": "positive"
+        },
+        {
+          "id": "o3",
+          "text": "Germany",
+          "movement": "m1",
+          "direction": "negative"
+        },
+        {
+          "id": "o4",
+          "text": "France",
+          "movement": "m1",
+          "direction": "positive"
+        }
+      ],
+      "answer": "o4",
+      "onCorrect": {
+        "text": "Ah, France! A wonderful choice.",
+        "audio": "audio/q4-correct.wav"
+      },
+      "onWrong": {
+        "text": "Not that one, but a fine guess. On we go.",
+        "audio": "audio/q4-wrong.wav"
+      }
+    },
+    {
+      "id": "q5",
+      "prompt": {
+        "text": "In which nation is the Great Wall located?",
+        "audio": "audio/q5-question.wav"
+      },
+      "hint": {
+        "text": "Famous for its dragons and tea.",
+        "audio": "audio/q5-hint.wav"
+      },
+      "options": [
+        {
+          "id": "o1",
+          "text": "China",
+          "movement": "m1",
+          "direction": "negative"
+        },
+        {
+          "id": "o2",
+          "text": "Japan",
+          "movement": "m1",
+          "direction": "positive"
+        },
+        {
+          "id": "o3",
+          "text": "India",
+          "movement": "m2",
+          "direction": "negative"
+        },
+        {
+          "id": "o4",
+          "text": "Korea",
+          "movement": "m2",
+          "direction": "positive"
+        }
+      ],
+      "answer": "o1",
+      "onCorrect": {
+        "text": "Yes, China! You have a keen eye.",
+        "audio": "audio/q5-correct.wav"
+      },
+      "onWrong": {
+        "text": "Not that one, but a fine guess. On we go.",
+        "audio": "audio/q5-wrong.wav"
+      }
+    },
+    {
+      "id": "q6",
+      "prompt": {
+        "text": "Which land is famous for the Pyramids?",
+        "audio": "audio/q6-question.wav"
+      },
+      "hint": {
+        "text": "Home to the Nile River.",
+        "audio": "audio/q6-hint.wav"
+      },
+      "options": [
+        {
+          "id": "o1",
+          "text": "Lebanon",
+          "movement": "m2",
+          "direction": "negative"
+        },
+        {
+          "id": "o2",
+          "text": "Egypt",
+          "movement": "m2",
+          "direction": "positive"
+        },
+        {
+          "id": "o3",
+          "text": "Turkey",
+          "movement": "m1",
+          "direction": "negative"
+        },
+        {
+          "id": "o4",
+          "text": "Greece",
+          "movement": "m1",
+          "direction": "positive"
+        }
+      ],
+      "answer": "o2",
+      "onCorrect": {
+        "text": "Splendid! Egypt is the correct answer.",
+        "audio": "audio/q6-correct.wav"
+      },
+      "onWrong": {
+        "text": "Not that one, but a fine guess. On we go.",
+        "audio": "audio/q6-wrong.wav"
+      }
+    }
+  ],
+  "intro": {
+    "text": "Good evening, friend. Sit comfortably and look at the candle. I will ask a question, and you answer by turning your head gently toward your choice. Take it slowly.",
+    "audio": "audio/intro.wav"
+  },
+  "outro": {
+    "text": "Well done, friend. The spirits enjoyed your company. Sit back, relax, and come and visit again soon.",
+    "audio": "audio/outro.wav"
+  },
+  "images": {
+    "board": "images/board.png",
+    "planchette": "images/planchette.png",
+    "cover": "images/cover.png",
+    "ghostCalm": "images/ghost-calm.png",
+    "ghostHappy": "images/ghost-happy.png",
+    "ghostOops": "images/ghost-oops.png",
+    "ghostSlow": "images/ghost-slow.png"
+  },
+  "sounds": {
+    "edgeWarning": "audio/edge-warning.wav"
+  },
+  "conservativeChoices": [
+    "movements[0].dwellSeconds: 3 (not specified; used the conservative default)",
+    "movements[1].dwellSeconds: 3 (not specified; used the conservative default)"
+  ]
+}
